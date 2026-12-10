@@ -35,6 +35,11 @@ export async function archiveQuest(id: string): Promise<void> {
   await api.delete(`/quests/${id}/`);
 }
 
+export async function publishQuest(id: string): Promise<Quest> {
+  const { data } = await api.post<Quest>(`/quests/${id}/publish/`);
+  return data;
+}
+
 export async function listChallenges(questId: string): Promise<Challenge[]> {
   const { data } = await api.get<Challenge[]>(`/quests/${questId}/challenges/`);
   return data;

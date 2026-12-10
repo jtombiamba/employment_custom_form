@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   completePlaythrough,
@@ -14,6 +14,7 @@ import type {
   PublicQuest,
 } from "../../types/quests";
 import { extractApiError } from "../../utils/errors";
+import { resolveMediaUrl } from "../../utils/runtimeConfig";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { HandwritingPad } from "./HandwritingPad";
 import { HUD, type ChallengeStatus } from "./HUD";
@@ -40,6 +41,7 @@ export function QuestPlayer() {
   const [error, setError] = useState<string | null>(null);
 
   const challenge: PublicChallenge | undefined = quest?.challenges[currentIndex];
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   const speak = useCallback(
     (text: string) => {
@@ -73,12 +75,21 @@ export function QuestPlayer() {
 
   const currentChallengeId = challenge?.id;
   const spokenText = challenge?.spoken_text || challenge?.display_text || "";
+  const audioSrc = challenge?.audio_url ? resolveMediaUrl(challenge.audio_url) : null;
+
+  const playNarration = useCallback(() => {
+    if (audioSrc && audioRef.current) {
+      void audioRef.current.play();
+    } else {
+      speak(spokenText);
+    }
+  }, [audioSrc, speak, spokenText]);
 
   useEffect(() => {
     if (currentChallengeId && quest?.settings.auto_read_questions !== false) {
-      speak(spokenText);
+      playNarration();
     }
-  }, [currentChallengeId, quest?.settings.auto_read_questions, speak, spokenText]);
+  }, [currentChallengeId, quest?.settings.auto_read_questions, playNarration]);
 
   const processResult = async (result: AttemptResult) => {
     setScore(result.score);
@@ -174,7 +185,6 @@ export function QuestPlayer() {
       </div>
     );
   }
-
   return (
     <div
       className="min-h-screen"
@@ -182,6 +192,7 @@ export function QuestPlayer() {
         background: "radial-gradient(circle at 30% 30%, #FFD166 0%, #FF8C7A 55%, #8ECAE6 100%)",
       }}
     >
+      {audioSrc && <audio ref={audioRef} src={audioSrc} data-testid="narration-audio" />}
       <div className="mx-auto max-w-5xl px-4 py-6">
         <HUD
           statuses={statuses}
@@ -210,7 +221,7 @@ export function QuestPlayer() {
               </span>
               <div className="flex gap-2">
                 <button
-                  onClick={() => speak(challenge.spoken_text || challenge.display_text)}
+                  onClick={playNarration}
                   aria-label="Réécouter"
                   className="rounded-full bg-[#8ECAE6] px-3 py-1.5 text-sm font-semibold text-gray-900 shadow hover:bg-[#7bb8d4]"
                 >

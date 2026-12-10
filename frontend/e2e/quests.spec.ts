@@ -289,6 +289,59 @@ test("child draws on the handwriting pad and gets recognition", async ({ page })
   await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
 });
 
+test("parent publishes a quest and shares a PIN link", async ({ page }) => {
+  const runId = Date.now();
+  const email = `publish+${runId}@example.com`;
+
+  await register(page, email);
+  await page.getByRole("link", { name: /Quêtes/ }).click();
+  await page.waitForURL("**/quests");
+
+  await page.locator("#quest-title").fill("Quête à publier");
+  const createResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  await createResp;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Quête à publier" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  // Add one challenge so the quest can be published
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+    await page.locator("#ch-display").fill("Combien font 2 + 2 ?");
+    await page.locator("#ch-answer").fill("4");
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  // Publish
+  const publishResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
+  );
+  await page.getByRole("button", { name: "Publier" }).click();
+  await publishResp;
+
+  await expect(page.getByText("Quête publiée ! 🎉")).toBeVisible();
+  const pinText = page.locator("text=/^\\d{6}$/");
+  await expect(pinText).toBeVisible();
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.getByText("Publié")).toBeVisible();
+});
+
 test("parent generates quest challenges with the magic builder", async ({ page }) => {
   const runId = Date.now();
   const email = `magic+${runId}@example.com`;

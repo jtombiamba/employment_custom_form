@@ -1,5 +1,6 @@
 from django.db import models
-from rest_framework import generics
+from django.utils import timezone
+from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -48,6 +49,25 @@ class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_destroy(self, instance):
         instance.is_archived = True
         instance.save()
+
+
+class QuestPublishView(APIView):
+    """Publish a quest: generate a PIN and synthesize narration audio."""
+
+    permission_classes = (IsAuthenticated, IsQuestOwner)
+
+    def post(self, request, id):
+        quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
+
+        quest.status = "published"
+        quest.published_at = timezone.now()
+        quest.save(update_fields=["status", "published_at"])
+
+        from .tasks import generate_quest_audio
+
+        generate_quest_audio.delay(str(quest.id))
+
+        return Response(QuestSerializer(quest).data, status=status.HTTP_200_OK)
 
 
 class ChallengeListCreateView(generics.ListCreateAPIView):

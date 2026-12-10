@@ -121,10 +121,25 @@ STORAGES = {
             "location": "pdfs",
         },
     },
+    "audio": {
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "OPTIONS": {
+            "endpoint_url": RUSTFS_ENDPOINT,
+            "access_key": RUSTFS_ACCESS_KEY,
+            "secret_key": RUSTFS_SECRET_KEY,
+            "bucket_name": RUSTFS_BUCKET,
+            "use_ssl": RUSTFS_USE_SSL,
+        },
+    },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
+
+# Media files
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_CDN_URL = os.getenv("MEDIA_CDN_URL", "")
 
 # Custom user model
 AUTH_USER_MODEL = "accounts.User"
@@ -225,6 +240,7 @@ QWEN_BASE_URL = os.getenv(
 )
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-plus")
 QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
+QWEN_TTS_MODEL = os.getenv("QWEN_TTS_MODEL", "cosyvoice-v2")
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")

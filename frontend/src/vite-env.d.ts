@@ -2,6 +2,7 @@
 
 interface RuntimeConfig {
   API_BASE_URL: string;
+  MEDIA_CDN_URL?: string;
 }
 
 interface Window {

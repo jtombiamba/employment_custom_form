@@ -5,6 +5,7 @@ import {
   deleteChallenge,
   getQuest,
   listChallenges,
+  publishQuest,
   updateChallenge,
 } from "../../api/quests";
 import type { Challenge, ChallengeInputType, ChallengePayload } from "../../types/quests";
@@ -14,6 +15,7 @@ import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { ChallengeEditor } from "./ChallengeEditor";
 import { MagicBuilder } from "./MagicBuilder";
+import { ShareModal } from "./ShareModal";
 
 export function QuestBuilder() {
   const { id: questId } = useParams<{ id: string }>();
@@ -33,6 +35,7 @@ export function QuestBuilder() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
   const isEditable = quest?.status === "draft";
@@ -111,6 +114,20 @@ export function QuestBuilder() {
     }
   };
 
+  const handlePublish = async () => {
+    if (!questId) return;
+    setIsSaving(true);
+    try {
+      const published = await publishQuest(questId);
+      setQuest(published);
+      setShowShareModal(true);
+    } catch (err) {
+      showError(extractApiError(err).message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleGenerated = async (challenges: ChallengePayload[]) => {
     if (!questId) return;
     setIsSaving(true);
@@ -170,6 +187,15 @@ export function QuestBuilder() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {isEditable && challenges.length > 0 && (
+              <button
+                onClick={handlePublish}
+                disabled={isSaving}
+                className="rounded-full bg-[#FF8C7A] px-3 py-1.5 text-sm font-semibold text-white shadow hover:bg-[#f57b68] disabled:opacity-50"
+              >
+                Publier
+              </button>
+            )}
             {quest.share_pin && (
               <Link
                 to={`/play/${quest.share_pin}`}
@@ -271,6 +297,13 @@ export function QuestBuilder() {
           </div>
         )}
       </div>
+
+      <ShareModal
+        isOpen={showShareModal}
+        pin={quest.share_pin}
+        shareUrl={`${window.location.origin}/play/${quest.share_pin}`}
+        onClose={() => setShowShareModal(false)}
+      />
     </div>
   );
 }
