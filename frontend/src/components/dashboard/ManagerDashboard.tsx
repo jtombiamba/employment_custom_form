@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { useToast } from "../shared/useToast";
 import { FormList } from "./FormList";
@@ -18,6 +19,12 @@ export function ManagerDashboard() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">Custom Form Builder</h1>
           <div className="flex items-center gap-4">
+            <Link
+              to="/quests"
+              className="rounded-md border border-amber-300 px-3 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50"
+            >
+              🎒 Quêtes
+            </Link>
             <span className="hidden text-sm text-gray-600 sm:inline">{user?.email}</span>
             <button
               onClick={handleLogout}

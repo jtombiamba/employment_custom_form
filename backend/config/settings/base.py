@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.forms.apps.FormsConfig",
     "apps.responses.apps.ResponsesConfig",
+    "apps.quests.apps.QuestsConfig",
 ]
 
 MIDDLEWARE = [
