@@ -1,0 +1,8 @@
+# Root docker-compose — development convenience wrapper
+# Usage: docker compose --file infra/docker-compose.dev.yml up --build
+#
+# This file is intentionally minimal. See infra/README.md for details.
+
+# Include the dev compose file (Docker Compose v2.20+)
+include:
+  - path: infra/docker-compose.dev.yml

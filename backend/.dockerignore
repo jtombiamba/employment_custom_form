@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+
+# Django
+staticfiles/
+media/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Git
+.git/
+.gitignore
+
+# Docker
+docker-compose*.yml
+
+# CI/CD
+.github/
+
+# Plans
+plans/
+
+# Infra
+infra/
+
+# Misc
+*.md
+.env*
+.dockerignore

@@ -1,0 +1,286 @@
+import secrets
+import hashlib
+from datetime import timedelta
+
+from django.utils import timezone
+from django.db import transaction
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.conf import settings
+from rest_framework import generics, status
+from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response as DRFResponse
+from rest_framework.views import APIView
+
+from apps.forms.models import Form, FormVersion
+from .models import Answer, FormSend, IntervieweeToken, Response
+from .serializers import (
+    ResponseDetailSerializer,
+    ResponseSerializer,
+    ResponseSubmitSerializer,
+    SendFormSerializer,
+)
+
+
+class SendFormView(APIView):
+    """Send a validated form version to interviewees via email."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, form_id, version_id):
+        version = generics.get_object_or_404(
+            FormVersion, id=version_id, form_id=form_id
+        )
+        if version.status != "validated":
+            raise PermissionDenied("Only validated versions can be sent.")
+        if version.form.owner_id != request.user.id:
+            raise PermissionDenied("You can only send your own forms.")
+
+        serializer = SendFormSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        emails = serializer.validated_data["emails"]
+
+        with transaction.atomic():
+            form_send = FormSend.objects.create(
+                form_version=version,
+                sent_by=request.user,
+                expires_at=timezone.now() + timedelta(weeks=1),
+            )
+
+            tokens = []
+            for email in emails:
+                raw_token = secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+                token = IntervieweeToken.objects.create(
+                    form_send=form_send,
+                    email=email,
+                    token_hash=token_hash,
+                )
+                tokens.append((token, raw_token))
+
+            # Enqueue email tasks
+            from .tasks import send_invitation_emails
+            send_invitation_emails.delay(
+                [
+                    {
+                        "email": t.email,
+                        "token": raw,
+                        "form_title": version.form.title,
+                        "form_description": version.form.description,
+                        "expires_at": form_send.expires_at.isoformat(),
+                    }
+                    for t, raw in tokens
+                ]
+            )
+
+            # Update version status
+            version.status = "published"
+            version.save()
+
+        return DRFResponse(
+            {"message": f"Form sent to {len(emails)} interviewee(s)"},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PublicFormView(APIView):
+    """Public endpoint: interviewee accesses form via token."""
+
+    permission_classes = (AllowAny,)
+
+    def get(self, request, token):
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        try:
+            interview_token = IntervieweeToken.objects.select_related(
+                "form_send__form_version__form"
+            ).get(token_hash=token_hash)
+        except IntervieweeToken.DoesNotExist:
+            raise NotFound("Invalid invitation link.")
+
+        if interview_token.status == "expired":
+            raise PermissionDenied("This invitation link has expired.")
+        if interview_token.status == "completed":
+            raise PermissionDenied("You have already submitted this form.")
+        if interview_token.form_send.expires_at < timezone.now():
+            interview_token.status = "expired"
+            interview_token.save()
+            raise PermissionDenied("This invitation link has expired.")
+
+        version = interview_token.form_send.form_version
+        questions = version.questions.all().prefetch_related("choices")
+
+        return DRFResponse(
+            {
+                "form_id": str(version.form.id),
+                "form_title": version.form.title,
+                "form_description": version.form.description,
+                "version_number": version.version_number,
+                "questions": [
+                    {
+                        "id": str(q.id),
+                        "order_index": q.order_index,
+                        "question_type": q.question_type,
+                        "title": q.title,
+                        "label": q.label,
+                        "is_required": q.is_required,
+                        "extra_config": q.extra_config,
+                        "choices": [
+                            {
+                                "id": str(c.id),
+                                "order_index": c.order_index,
+                                "label": c.label,
+                                "value": c.value,
+                            }
+                            for c in q.choices.all()
+                        ],
+                    }
+                    for q in questions
+                ],
+            }
+        )
+
+
+class PublicSubmitView(APIView):
+    """Public endpoint: interviewee submits form responses."""
+
+    permission_classes = (AllowAny,)
+
+    def post(self, request, token):
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        try:
+            interview_token = IntervieweeToken.objects.select_related(
+                "form_send__form_version"
+            ).get(token_hash=token_hash)
+        except IntervieweeToken.DoesNotExist:
+            raise NotFound("Invalid invitation link.")
+
+        if interview_token.status != "pending":
+            raise PermissionDenied("This form has already been submitted or expired.")
+        if interview_token.form_send.expires_at < timezone.now():
+            interview_token.status = "expired"
+            interview_token.save()
+            raise PermissionDenied("This invitation link has expired.")
+
+        serializer = ResponseSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        answers_data = serializer.validated_data["answers"]
+
+        version = interview_token.form_send.form_version
+        questions = {str(q.id): q for q in version.questions.all()}
+
+        # Validate required questions
+        for q_id, question in questions.items():
+            if question.is_required and q_id in answers_data:
+                if not answers_data[q_id].strip():
+                    raise ValidationError(
+                        {"answers": f"Question '{question.title}' is required."}
+                    )
+
+        with transaction.atomic():
+            response = Response.objects.create(
+                interview_token=interview_token,
+                response_data=answers_data,
+            )
+            for q_id, value in answers_data.items():
+                if q_id in questions:
+                    Answer.objects.create(
+                        response=response,
+                        question=questions[q_id],
+                        value=value,
+                    )
+
+            interview_token.status = "completed"
+            interview_token.completed_at = timezone.now()
+            interview_token.save()
+
+        # Enqueue notification email to manager
+        from .tasks import send_manager_notification
+        send_manager_notification.delay(
+            {
+                "manager_email": version.form.owner.email,
+                "form_title": version.form.title,
+                "interviewee_email": interview_token.email,
+                "submitted_at": response.submitted_at.isoformat(),
+            }
+        )
+
+        return DRFResponse(
+            {"message": "Response submitted successfully"},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PublicMyResponseView(APIView):
+    """Public endpoint: interviewee views their own submitted response."""
+
+    permission_classes = (AllowAny,)
+
+    def get(self, request, token):
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        try:
+            interview_token = IntervieweeToken.objects.select_related(
+                "form_send__form_version"
+            ).get(token_hash=token_hash)
+        except IntervieweeToken.DoesNotExist:
+            raise NotFound("Invalid invitation link.")
+
+        if interview_token.status != "completed":
+            raise PermissionDenied("No submitted response found.")
+
+        response = interview_token.responses.first()
+        if not response:
+            raise NotFound("No response data found.")
+
+        return DRFResponse(ResponseDetailSerializer(response).data)
+
+
+class ResponseListView(generics.ListAPIView):
+    """Manager views all responses for a form version."""
+
+    permission_classes = (IsAuthenticated,)
+    serializer_class = ResponseSerializer
+
+    def get_queryset(self):
+        form_id = self.kwargs["form_id"]
+        version_id = self.kwargs["version_id"]
+
+        # Verify ownership
+        form = generics.get_object_or_404(
+            Form, id=form_id, owner_id=self.request.user.id
+        )
+        version = generics.get_object_or_404(
+            FormVersion, id=version_id, form=form
+        )
+
+        return Response.objects.filter(
+            interview_token__form_send__form_version=version
+        ).select_related("interview_token").prefetch_related(
+            "answers__question"
+        )
+
+
+class ResponseDetailView(generics.RetrieveAPIView):
+    """Manager views a specific response."""
+
+    permission_classes = (IsAuthenticated,)
+    serializer_class = ResponseDetailSerializer
+    lookup_field = "id"
+    lookup_url_kwarg = "response_id"
+
+    def get_queryset(self):
+        form_id = self.kwargs["form_id"]
+        version_id = self.kwargs["version_id"]
+
+        form = generics.get_object_or_404(
+            Form, id=form_id, owner_id=self.request.user.id
+        )
+        version = generics.get_object_or_404(
+            FormVersion, id=version_id, form=form
+        )
+
+        return Response.objects.filter(
+            interview_token__form_send__form_version=version
+        ).select_related("interview_token").prefetch_related(
+            "answers__question"
+        )

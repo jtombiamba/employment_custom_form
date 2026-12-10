@@ -98,7 +98,9 @@ ipython_config.py
 #   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
 #   This is especially recommended for binary packages to ensure reproducibility, and is more
 #   commonly ignored for libraries.
-# uv.lock
+uv.lock
+.qwen
+plans
 
 # poetry
 #   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
@@ -216,3 +218,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+
+# TypeScript build info
+frontend/tsconfig.tsbuildinfo
+
+# Django collectstatic output
+backend/staticfiles/
+
+# VS Code
+.vscode/

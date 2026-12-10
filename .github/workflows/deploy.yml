@@ -1,0 +1,90 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - production
+
+jobs:
+  deploy:
+    if: >
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set lowercase repository name
+        id: repo
+        run: echo "repo_lower=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare docker-compose for production
+        run: |
+          # The production compose file already uses ${IMAGE_PREFIX} variables.
+          # We just need to set the correct value in the env file.
+          cat > infra/.env.deploy <<EOF
+          IMAGE_PREFIX=ghcr.io/${{ steps.repo.outputs.repo_lower }}
+          SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }}
+          DB_NAME=${{ secrets.DB_NAME }}
+          DB_USER=${{ secrets.DB_USER }}
+          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }}
+          RUSTFS_ACCESS_KEY=${{ secrets.RUSTFS_ACCESS_KEY }}
+          RUSTFS_SECRET_KEY=${{ secrets.RUSTFS_SECRET_KEY }}
+          RUSTFS_BUCKET=${{ secrets.RUSTFS_BUCKET }}
+          RUSTFS_USE_SSL=${{ secrets.RUSTFS_USE_SSL }}
+          EMAIL_HOST=${{ secrets.EMAIL_HOST }}
+          EMAIL_PORT=${{ secrets.EMAIL_PORT }}
+          EMAIL_HOST_USER=${{ secrets.EMAIL_HOST_USER }}
+          EMAIL_HOST_PASSWORD=${{ secrets.EMAIL_HOST_PASSWORD }}
+          DEFAULT_FROM_EMAIL=${{ secrets.DEFAULT_FROM_EMAIL }}
+          CORS_ALLOWED_ORIGINS=${{ secrets.CORS_ALLOWED_ORIGINS }}
+          FRONTEND_URL=${{ secrets.FRONTEND_URL }}
+          VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+          EOF
+
+      - name: Deploy to production via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd ${{ secrets.DEPLOY_PATH }}
+
+            # Copy compose and env files
+            # (In practice, you'd scp these or use a config management tool)
+            # For this example, assume .env already exists on the server
+
+            # Pull latest images from GHCR
+            docker compose -f infra/docker-compose.prod.yml pull
+
+            # Start/restart services
+            docker compose -f infra/docker-compose.prod.yml up -d --remove-orphans
+
+            # Run database migrations
+            docker compose -f infra/docker-compose.prod.yml run --rm \
+              backend python manage.py migrate --no-input
+
+            # Collect static files
+            docker compose -f infra/docker-compose.prod.yml run --rm \
+              backend python manage.py collectstatic --no-input
+
+            # Show running services
+            docker compose -f infra/docker-compose.prod.yml ps
+
+            # Prune unused images
+            docker image prune -f
