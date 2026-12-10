@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Challenge, ChallengeOption, Quest
+from .models import Attempt, Challenge, ChallengeOption, Playthrough, Quest
 
 
 class ChallengeOptionInline(admin.TabularInline):
@@ -29,3 +29,16 @@ class ChallengeAdmin(admin.ModelAdmin):
     list_filter = ("input_type", "subject")
     search_fields = ("display_text", "topic")
     inlines = (ChallengeOptionInline,)
+
+
+@admin.register(Playthrough)
+class PlaythroughAdmin(admin.ModelAdmin):
+    list_display = ("quest", "child_name", "status", "score", "created_at")
+    list_filter = ("status",)
+    search_fields = ("child_name",)
+
+
+@admin.register(Attempt)
+class AttemptAdmin(admin.ModelAdmin):
+    list_display = ("challenge", "playthrough", "is_correct", "points_awarded")
+    list_filter = ("is_correct",)

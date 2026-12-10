@@ -10,6 +10,7 @@ import { ResponseDetail } from "./components/responses/ResponseDetail";
 import { IntervieweePage } from "./components/interviewee/IntervieweePage";
 import { QuestDashboard } from "./components/quests/QuestDashboard";
 import { QuestBuilder } from "./components/quests/QuestBuilder";
+import { QuestPlayer } from "./components/quests/QuestPlayer";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -92,6 +93,8 @@ export default function App() {
           />
           {/* Public (token-based) routes */}
           <Route path="/forms/t/:token" element={<IntervieweePage />} />
+          {/* Public (PIN-based) learning game route */}
+          <Route path="/play/:pin" element={<QuestPlayer />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>

@@ -169,12 +169,22 @@ export function QuestBuilder() {
               </p>
             </div>
           </div>
-          <Link
-            to="/quests"
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Retour
-          </Link>
+          <div className="flex items-center gap-2">
+            {quest.share_pin && (
+              <Link
+                to={`/play/${quest.share_pin}`}
+                className="rounded-full bg-[#8ECAE6] px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-[#7bb8d4]"
+              >
+                🎮 Jouer
+              </Link>
+            )}
+            <Link
+              to="/quests"
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Retour
+            </Link>
+          </div>
         </div>
       </header>
 

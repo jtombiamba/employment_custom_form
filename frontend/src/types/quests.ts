@@ -113,3 +113,48 @@ export const CHALLENGE_SUBJECT_LABELS: Record<ChallengeSubject, string> = {
   math: "Mathématiques",
   reading: "Lecture & Écriture",
 };
+
+export interface PublicChallengeOption {
+  id: string;
+  order_index: number;
+  label: string;
+  value: string;
+  icon: string;
+}
+
+export interface PublicChallenge {
+  id: string;
+  order_index: number;
+  subject: string;
+  topic: string;
+  input_type: ChallengeInputType;
+  display_text: string;
+  spoken_text: string;
+  audio_url: string;
+  hint_text: string;
+  points: number;
+  options: PublicChallengeOption[];
+}
+
+export interface PublicQuest {
+  quest_id: string;
+  title: string;
+  theme: QuestTheme;
+  target_grade: QuestGrade;
+  settings: QuestSettings;
+  challenges: PublicChallenge[];
+}
+
+export interface AttemptResult {
+  is_correct: boolean;
+  points_awarded: number;
+  score: number;
+  correct_answer: string | null;
+  feedback: string;
+}
+
+export interface CompletionResult {
+  score: number;
+  total_points: number;
+  message: string;
+}

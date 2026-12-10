@@ -1,3 +1,5 @@
+import random
+
 from django.db import models
 
 from utils.models import TimestampMixin, UUIDMixin
@@ -53,6 +55,18 @@ class Quest(UUIDMixin, TimestampMixin):
 
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        if not self.share_pin:
+            self.share_pin = self._generate_unique_pin()
+        super().save(*args, **kwargs)
+
+    @staticmethod
+    def _generate_unique_pin():
+        while True:
+            pin = f"{random.randint(100000, 999999)}"
+            if not Quest.objects.filter(share_pin=pin).exists():
+                return pin
 
 
 class Challenge(UUIDMixin, TimestampMixin):
@@ -122,3 +136,57 @@ class ChallengeOption(UUIDMixin, TimestampMixin):
 
     def __str__(self):
         return self.label
+
+
+class Playthrough(UUIDMixin, TimestampMixin):
+    STATUS_CHOICES = (
+        ("in_progress", "En cours"),
+        ("completed", "Terminé"),
+    )
+
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.CASCADE,
+        related_name="playthroughs",
+        db_column="quest_id",
+    )
+    child_name = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="in_progress"
+    )
+    score = models.PositiveIntegerField(default=0)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "playthroughs"
+        ordering = ["-created_at"]  # noqa: RUF012
+
+    def __str__(self):
+        return f"{self.quest.title} ({self.status})"
+
+
+class Attempt(UUIDMixin, TimestampMixin):
+    playthrough = models.ForeignKey(
+        Playthrough,
+        on_delete=models.CASCADE,
+        related_name="attempts",
+        db_column="playthrough_id",
+    )
+    challenge = models.ForeignKey(
+        Challenge,
+        on_delete=models.CASCADE,
+        related_name="attempts",
+        db_column="challenge_id",
+    )
+    is_correct = models.BooleanField(default=False)
+    answered_value = models.TextField(blank=True, default="")
+    points_awarded = models.PositiveIntegerField(default=0)
+    retry_count = models.PositiveIntegerField(default=0)
+    time_spent_ms = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "attempts"
+        ordering = ["created_at"]  # noqa: RUF012
+
+    def __str__(self):
+        return f"{self.challenge} -> {'correct' if self.is_correct else 'wrong'}"

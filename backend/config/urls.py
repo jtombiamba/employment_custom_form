@@ -7,4 +7,5 @@ urlpatterns = [
     path("api/forms/", include("apps.forms.urls")),
     path("api/quests/", include("apps.quests.urls")),
     path("api/public/", include("apps.responses.urls")),
+    path("api/public/", include("apps.quests.public_urls")),
 ]

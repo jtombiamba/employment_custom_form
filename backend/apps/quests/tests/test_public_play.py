@@ -1,0 +1,186 @@
+import pytest
+
+from apps.quests.models import Challenge, ChallengeOption, Playthrough, Quest
+
+
+@pytest.fixture
+def published_quest(user):
+    quest = Quest.objects.create(
+        owner=user, title="Aventure", target_grade="CE1", subject="math"
+    )
+    c1 = Challenge.objects.create(
+        quest=quest,
+        order_index=0,
+        input_type="number_pad",
+        display_text="14 - 6 = ?",
+        expected_answer="8",
+        accepted_aliases=["8", "huit"],
+        recognition_mode="numeric_digit",
+        points=15,
+    )
+    Challenge.objects.create(
+        quest=quest,
+        order_index=1,
+        input_type="number_pad",
+        display_text="5 + 5 = ?",
+        expected_answer="10",
+        recognition_mode="numeric_digit",
+        points=15,
+    )
+    ChallengeOption.objects.create(challenge=c1, order_index=0, label="x", value="x")
+    return quest
+
+
+@pytest.mark.django_db
+class TestPublicQuest:
+    def test_get_quest_by_pin(self, api_client, published_quest):
+        resp = api_client.get(f"/api/public/quests/{published_quest.share_pin}/")
+        assert resp.status_code == 200
+        assert resp.data["title"] == "Aventure"
+        assert len(resp.data["challenges"]) == 2
+
+    def test_quest_does_not_leak_answers(self, api_client, published_quest):
+        resp = api_client.get(f"/api/public/quests/{published_quest.share_pin}/")
+        challenge = resp.data["challenges"][0]
+        assert "expected_answer" not in challenge
+        assert "accepted_aliases" not in challenge
+
+    def test_unknown_pin_returns_404(self, api_client):
+        assert api_client.get("/api/public/quests/000000/").status_code == 404
+
+
+@pytest.mark.django_db
+class TestPublicPlaythrough:
+    def test_full_playthrough_flow(self, api_client, published_quest):
+        pin = published_quest.share_pin
+
+        quest_resp = api_client.get(f"/api/public/quests/{pin}/")
+        challenges = quest_resp.data["challenges"]
+
+        start_resp = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/",
+            {"child_name": "Léo"},
+            format="json",
+        )
+        assert start_resp.status_code == 200
+        playthrough_id = start_resp.data["playthrough_id"]
+
+        # Correct answer -> points awarded
+        attempt_resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[0]["id"], "answer": "8"},
+            format="json",
+        )
+        assert attempt_resp.status_code == 200
+        assert attempt_resp.data["is_correct"] is True
+        assert attempt_resp.data["points_awarded"] == 15
+
+        # Wrong answer -> no points, reveals correct answer
+        wrong_resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[1]["id"], "answer": "99"},
+            format="json",
+        )
+        assert wrong_resp.status_code == 200
+        assert wrong_resp.data["is_correct"] is False
+        assert wrong_resp.data["points_awarded"] == 0
+        assert wrong_resp.data["correct_answer"] == "10"
+
+        complete_resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/complete/", format="json"
+        )
+        assert complete_resp.status_code == 200
+        assert complete_resp.data["score"] == 15
+        assert complete_resp.data["total_points"] == 30
+
+    def test_numeric_alias_accepted(self, api_client, published_quest):
+        pin = published_quest.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        start_resp = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        )
+        playthrough_id = start_resp.data["playthrough_id"]
+
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[0]["id"], "answer": "huit"},
+            format="json",
+        )
+        assert resp.status_code == 200
+        assert resp.data["is_correct"] is True
+
+    def test_completed_playthrough_rejects_attempts(self, api_client, published_quest):
+        pin = published_quest.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        start_resp = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        )
+        playthrough_id = start_resp.data["playthrough_id"]
+
+        api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/complete/", format="json"
+        )
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[0]["id"], "answer": "8"},
+            format="json",
+        )
+        assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+class TestGrading:
+    def test_grade_answer_numeric_normalization(self, user):
+        quest = Quest.objects.create(owner=user, title="Q")
+        challenge = Challenge.objects.create(
+            quest=quest,
+            order_index=0,
+            input_type="number_pad",
+            expected_answer="8",
+            recognition_mode="numeric_digit",
+        )
+        from apps.quests.services.grading import grade_answer
+
+        assert grade_answer(challenge, "8") is True
+        assert grade_answer(challenge, "08") is True
+        assert grade_answer(challenge, "8,0") is True
+        assert grade_answer(challenge, "9") is False
+
+    def test_grade_answer_word_match(self, user):
+        quest = Quest.objects.create(owner=user, title="Q")
+        challenge = Challenge.objects.create(
+            quest=quest,
+            order_index=0,
+            input_type="handwriting_pad",
+            expected_answer="chat",
+            accepted_aliases=["le chat"],
+            recognition_mode="word_text",
+        )
+        from apps.quests.services.grading import grade_answer
+
+        assert grade_answer(challenge, "Chat") is True
+        assert grade_answer(challenge, "le chat") is True
+        assert grade_answer(challenge, "chien") is False
+
+    def test_retry_count_increments(self, api_client, published_quest):
+        pin = published_quest.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        playthrough_id = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        ).data["playthrough_id"]
+
+        api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[0]["id"], "answer": "1"},
+            format="json",
+        )
+        api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            {"challenge_id": challenges[0]["id"], "answer": "8"},
+            format="json",
+        )
+
+        playthrough = Playthrough.objects.get(id=playthrough_id)
+        attempts = list(playthrough.attempts.all())
+        assert len(attempts) == 2
+        assert attempts[1].retry_count == 1
