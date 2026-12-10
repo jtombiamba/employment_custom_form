@@ -1,8 +1,11 @@
-import uuid
-
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
 from django.db import models
-from utils.models import UUIDMixin, TimestampMixin
+
+from utils.models import TimestampMixin, UUIDMixin
 
 
 class UserManager(BaseUserManager):
@@ -32,7 +35,7 @@ class User(UUIDMixin, TimestampMixin, AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS = ()
 
     class Meta:
         db_table = "users"

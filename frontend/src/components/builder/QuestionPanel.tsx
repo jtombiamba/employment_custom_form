@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import type { Question, Choice } from "../../types";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 
@@ -15,9 +15,7 @@ export function QuestionPanel({ question, isEditable, onUpdate, onClose }: Quest
   return (
     <>
       {/* Mobile overlay */}
-      {!isDesktop && (
-        <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} />
-      )}
+      {!isDesktop && <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} />}
 
       <div
         className={`fixed right-0 top-0 z-50 flex h-full flex-col bg-white shadow-xl transition-transform md:relative md:z-auto md:w-80 md:shadow-none ${
@@ -26,15 +24,18 @@ export function QuestionPanel({ question, isEditable, onUpdate, onClose }: Quest
         style={isDesktop ? undefined : { width: "100%" }}
       >
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 sm:px-6">
-          <h3 className="text-base font-semibold text-gray-900 sm:text-lg">
-            Edit Question
-          </h3>
+          <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Edit Question</h3>
           <button
             onClick={onClose}
             className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -68,14 +69,17 @@ function QuestionForm({
     setChoices(question.choices || []);
   }, [question]);
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     if (!isEditable) return;
     const updates: Partial<Question> = { title, label, is_required: isRequired };
-    if (question.question_type === "single_choice" || question.question_type === "multiple_choice") {
+    if (
+      question.question_type === "single_choice" ||
+      question.question_type === "multiple_choice"
+    ) {
       updates.choices = choices;
     }
     onUpdate(updates);
-  };
+  }, [title, label, isRequired, choices, isEditable, question.question_type, onUpdate]);
 
   // Debounced auto-save
   useEffect(() => {
@@ -84,7 +88,7 @@ function QuestionForm({
       handleSave();
     }, 500);
     return () => clearTimeout(timer);
-  }, [title, label, isRequired, choices, isEditable]);
+  }, [handleSave, isEditable]);
 
   const addChoice = () => {
     setChoices([
@@ -99,17 +103,11 @@ function QuestionForm({
   };
 
   const updateChoice = (id: string, field: keyof Choice, value: string) => {
-    setChoices(
-      choices.map((c) => (c.id === id ? { ...c, [field]: value } : c)),
-    );
+    setChoices(choices.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
   };
 
   const removeChoice = (id: string) => {
-    setChoices(
-      choices
-        .filter((c) => c.id !== id)
-        .map((c, idx) => ({ ...c, order_index: idx })),
-    );
+    setChoices(choices.filter((c) => c.id !== id).map((c, idx) => ({ ...c, order_index: idx })));
   };
 
   const moveChoice = (fromIndex: number, toIndex: number) => {
@@ -120,8 +118,7 @@ function QuestionForm({
   };
 
   const hasChoices =
-    question.question_type === "single_choice" ||
-    question.question_type === "multiple_choice";
+    question.question_type === "single_choice" || question.question_type === "multiple_choice";
 
   return (
     <div className="space-y-4">
@@ -172,9 +169,7 @@ function QuestionForm({
       {hasChoices && (
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label className="block text-sm font-medium text-gray-700">
-              Choices
-            </label>
+            <label className="block text-sm font-medium text-gray-700">Choices</label>
             <button
               type="button"
               onClick={addChoice}
@@ -212,8 +207,18 @@ function QuestionForm({
                       onClick={() => moveChoice(idx, idx - 1)}
                       className="rounded p-1 text-gray-400 hover:text-gray-600"
                     >
-                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                      <svg
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M5 15l7-7 7 7"
+                        />
                       </svg>
                     </button>
                   )}
@@ -223,8 +228,18 @@ function QuestionForm({
                       onClick={() => moveChoice(idx, idx + 1)}
                       className="rounded p-1 text-gray-400 hover:text-gray-600"
                     >
-                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      <svg
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 9l-7 7-7-7"
+                        />
                       </svg>
                     </button>
                   )}
@@ -234,8 +249,18 @@ function QuestionForm({
                       onClick={() => removeChoice(choice.id)}
                       className="rounded p-1 text-gray-400 hover:text-red-600"
                     >
-                      <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      <svg
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
                       </svg>
                     </button>
                   )}
@@ -244,9 +269,7 @@ function QuestionForm({
             ))}
           </div>
           {choices.length === 0 && (
-            <p className="mt-2 text-sm text-gray-500">
-              No choices yet. Click "Add" to create one.
-            </p>
+            <p className="mt-2 text-sm text-gray-500">No choices yet. Click "Add" to create one.</p>
           )}
         </div>
       )}

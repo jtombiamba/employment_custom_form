@@ -42,23 +42,24 @@ export function SendFormModal({
 
   if (!isOpen) return null;
 
-  const emailCount = emails
-    .split(";")
-    .filter((e) => e.trim()).length;
+  const emailCount = emails.split(";").filter((e) => e.trim()).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl sm:p-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900 sm:text-xl">
-            Send Form
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900 sm:text-xl">Send Form</h2>
           <button
             onClick={onClose}
             className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -88,9 +89,7 @@ export function SendFormModal({
           </div>
 
           {emailCount > 10 && (
-            <p className="text-sm text-red-600">
-              Maximum 10 interviewees allowed per send.
-            </p>
+            <p className="text-sm text-red-600">Maximum 10 interviewees allowed per send.</p>
           )}
 
           <div className="flex justify-end gap-2">

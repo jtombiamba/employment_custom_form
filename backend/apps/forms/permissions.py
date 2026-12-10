@@ -41,4 +41,3 @@ class IsVersionDraftOrOwner(permissions.BasePermission):
         if isinstance(obj, Question):
             return obj.form_version
         return None
-

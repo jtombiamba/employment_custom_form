@@ -1,16 +1,11 @@
-import hashlib
-import secrets
-from datetime import timedelta
-
-from django.utils import timezone
-from django.db import transaction
+from celery import shared_task
+from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
+from django.utils import timezone
 from django.utils.html import strip_tags
-from django.conf import settings
-from celery import shared_task
 
-from .models import Answer, FormSend, IntervieweeToken, Response
+from .models import IntervieweeToken
 
 
 @shared_task

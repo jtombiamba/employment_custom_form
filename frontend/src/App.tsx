@@ -73,10 +73,7 @@ export default function App() {
             }
           />
           {/* Public (token-based) routes */}
-          <Route
-            path="/forms/t/:token"
-            element={<IntervieweePage />}
-          />
+          <Route path="/forms/t/:token" element={<IntervieweePage />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>

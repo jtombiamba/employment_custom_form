@@ -7,16 +7,12 @@ User = get_user_model()
 
 @pytest.fixture
 def user():
-    return User.objects.create_user(
-        email="owner@example.com", password="pass12345"
-    )
+    return User.objects.create_user(email="owner@example.com", password="pass12345")
 
 
 @pytest.fixture
 def other_user():
-    return User.objects.create_user(
-        email="other@example.com", password="pass12345"
-    )
+    return User.objects.create_user(email="other@example.com", password="pass12345")
 
 
 @pytest.fixture

@@ -36,7 +36,10 @@ export async function getForm(id: string): Promise<FormListResponse> {
   return data;
 }
 
-export async function updateForm(id: string, payload: FormUpdatePayload): Promise<FormListResponse> {
+export async function updateForm(
+  id: string,
+  payload: FormUpdatePayload,
+): Promise<FormListResponse> {
   const { data } = await api.patch<FormListResponse>(`/forms/${id}/`, payload);
   return data;
 }
@@ -66,7 +69,9 @@ export async function validateVersion(formId: string, versionId: string): Promis
 }
 
 export async function unvalidateVersion(formId: string, versionId: string): Promise<FormVersion> {
-  const { data } = await api.post<FormVersion>(`/forms/${formId}/versions/${versionId}/unvalidate/`);
+  const { data } = await api.post<FormVersion>(
+    `/forms/${formId}/versions/${versionId}/unvalidate/`,
+  );
   return data;
 }
 

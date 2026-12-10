@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useToastContext, ToastType } from "./Toast";
+import { useToastContext, ToastType } from "./toastContext";
 
 export function useToast() {
   const { showToast } = useToastContext();
@@ -21,8 +21,5 @@ export function useToast() {
     [showToast],
   );
 
-  return useMemo(
-    () => ({ success, error, info, warning }),
-    [success, error, info, warning],
-  );
+  return useMemo(() => ({ success, error, info, warning }), [success, error, info, warning]);
 }

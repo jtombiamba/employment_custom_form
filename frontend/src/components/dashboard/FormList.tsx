@@ -135,14 +135,12 @@ export function FormList({ onCreateNew }: { onCreateNew?: () => void }) {
               key={form.id}
               className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-6"
             >
-              <h3 className="text-base font-semibold text-gray-900 sm:text-lg">
-                {form.title}
-              </h3>
-              {form.description && (
-                <p className="mt-1 text-sm text-gray-600">{form.description}</p>
-              )}
+              <h3 className="text-base font-semibold text-gray-900 sm:text-lg">{form.title}</h3>
+              {form.description && <p className="mt-1 text-sm text-gray-600">{form.description}</p>}
               <div className="mt-3 text-xs text-gray-500">
-                <span>{form.versions_count} version{form.versions_count !== 1 ? "s" : ""}</span>
+                <span>
+                  {form.versions_count} version{form.versions_count !== 1 ? "s" : ""}
+                </span>
                 <span className="mx-1">&middot;</span>
                 <span>{new Date(form.updated_at).toLocaleDateString()}</span>
               </div>

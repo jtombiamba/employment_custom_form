@@ -14,12 +14,11 @@ export function extractApiError(err: unknown): ApiError {
       source: data.source,
       requestId: data.request_id,
     };
-  }
-  else if (axios.isAxiosError(err)) {
+  } else if (axios.isAxiosError(err)) {
     const data = err.code;
     return {
-      message: data || '',
-    }
+      message: data || "",
+    };
   }
   return { message: "An unexpected error occurred" };
   // return {

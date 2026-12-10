@@ -64,9 +64,7 @@ def test_update_question(auth_client, form, version):
     )
 
     resp = auth_client.patch(
-        reverse(
-            "question-detail", args=[form.id, version.id, question.id]
-        ),
+        reverse("question-detail", args=[form.id, version.id, question.id]),
         {"title": "New"},
         format="json",
     )

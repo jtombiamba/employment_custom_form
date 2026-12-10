@@ -1,5 +1,3 @@
-import uuid
-
 from django.db import models
 
 from utils.models import TimestampMixin, UUIDMixin
@@ -24,18 +22,18 @@ class FormSend(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "form_sends"
-        ordering = ["-sent_at"]
+        ordering = ["-sent_at"]  # noqa: RUF012
 
     def __str__(self):
         return f"Send {self.form_version} by {self.sent_by}"
 
 
 class IntervieweeToken(UUIDMixin, TimestampMixin):
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         ("pending", "Pending"),
         ("completed", "Completed"),
         ("expired", "Expired"),
-    ]
+    )
 
     form_send = models.ForeignKey(
         FormSend,
@@ -50,7 +48,7 @@ class IntervieweeToken(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "interviewee_tokens"
-        ordering = ["-created_at"]
+        ordering = ["-created_at"]  # noqa: RUF012
 
     def __str__(self):
         return f"Token for {self.email} ({self.status})"
@@ -68,7 +66,7 @@ class Response(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "responses"
-        ordering = ["-submitted_at"]
+        ordering = ["-submitted_at"]  # noqa: RUF012
 
     def __str__(self):
         return f"Response {self.id}"

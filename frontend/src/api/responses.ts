@@ -1,5 +1,5 @@
 import api from "./client";
-import type { Question } from "../types"; // FormVersion, 
+import type { Question } from "../types"; // FormVersion,
 
 export interface SendFormPayload {
   emails: string; // semicolon-separated
@@ -51,10 +51,7 @@ export async function submitForm(
   token: string,
   payload: SubmitPayload,
 ): Promise<{ message: string }> {
-  const { data } = await api.post<{ message: string }>(
-    `/public/forms/t/${token}/submit/`,
-    payload,
-  );
+  const { data } = await api.post<{ message: string }>(`/public/forms/t/${token}/submit/`, payload);
   return data;
 }
 
@@ -63,10 +60,7 @@ export async function getMyResponse(token: string): Promise<ResponseData> {
   return data;
 }
 
-export async function listResponses(
-  formId: string,
-  versionId: string,
-): Promise<ResponseData[]> {
+export async function listResponses(formId: string, versionId: string): Promise<ResponseData[]> {
   const { data } = await api.get<ResponseData[]>(
     `/forms/${formId}/versions/${versionId}/responses/`,
   );

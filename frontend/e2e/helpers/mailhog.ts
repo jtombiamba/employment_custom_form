@@ -32,10 +32,7 @@ function formatAddress(address: MailHogAddress | undefined): string {
  * The invitation link has the shape:
  *   http://localhost:3000/forms/t/{token}
  */
-export async function getMagicToken(
-  intervieweeEmail: string,
-  timeoutMs = 20_000,
-): Promise<string> {
+export async function getMagicToken(intervieweeEmail: string, timeoutMs = 20_000): Promise<string> {
   const started = Date.now();
   let lastError: unknown = null;
 
@@ -53,8 +50,7 @@ export async function getMagicToken(
         .reverse()
         .find((m) =>
           (m.To ?? []).some(
-            (to) =>
-              formatAddress(to).toLowerCase() === intervieweeEmail.toLowerCase(),
+            (to) => formatAddress(to).toLowerCase() === intervieweeEmail.toLowerCase(),
           ),
         );
 

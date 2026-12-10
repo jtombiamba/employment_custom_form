@@ -1,15 +1,13 @@
 from django.db import models
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Choice, Form, FormVersion, Question
+from .models import Form, FormVersion, Question
 from .permissions import IsFormOwner, IsVersionDraftOrOwner
-
 from .serializers import (
     FormCreateSerializer,
     FormSerializer,
@@ -127,9 +125,7 @@ class FormVersionValidateView(APIView):
         version.validated_at = timezone.now()
         version.save()
 
-        return Response(
-            FormVersionSerializer(version).data, status=status.HTTP_200_OK
-        )
+        return Response(FormVersionSerializer(version).data, status=status.HTTP_200_OK)
 
 
 class FormVersionUnvalidateView(APIView):
@@ -151,9 +147,7 @@ class FormVersionUnvalidateView(APIView):
         version.schema_snapshot = None
         version.save()
 
-        return Response(
-            FormVersionSerializer(version).data, status=status.HTTP_200_OK
-        )
+        return Response(FormVersionSerializer(version).data, status=status.HTTP_200_OK)
 
 
 class QuestionListCreateView(generics.ListCreateAPIView):
@@ -170,9 +164,7 @@ class QuestionListCreateView(generics.ListCreateAPIView):
         ).prefetch_related("choices")
 
     def perform_create(self, serializer):
-        version = generics.get_object_or_404(
-            FormVersion, id=self.kwargs["version_id"]
-        )
+        version = generics.get_object_or_404(FormVersion, id=self.kwargs["version_id"])
         if version.status != "draft":
             raise PermissionDenied("Only draft versions can be modified.")
         # Auto-set order_index

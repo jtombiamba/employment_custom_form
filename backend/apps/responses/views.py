@@ -1,19 +1,17 @@
-import secrets
 import hashlib
+import secrets
 from datetime import timedelta
 
-from django.utils import timezone
 from django.db import transaction
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.conf import settings
+from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response as DRFResponse
 from rest_framework.views import APIView
 
 from apps.forms.models import Form, FormVersion
+
 from .models import Answer, FormSend, IntervieweeToken, Response
 from .serializers import (
     ResponseDetailSerializer,
@@ -61,6 +59,7 @@ class SendFormView(APIView):
 
             # Enqueue email tasks
             from .tasks import send_invitation_emails
+
             send_invitation_emails.delay(
                 [
                     {
@@ -171,11 +170,14 @@ class PublicSubmitView(APIView):
 
         # Validate required questions
         for q_id, question in questions.items():
-            if question.is_required and q_id in answers_data:
-                if not answers_data[q_id].strip():
-                    raise ValidationError(
-                        {"answers": f"Question '{question.title}' is required."}
-                    )
+            if (
+                question.is_required
+                and q_id in answers_data
+                and not answers_data[q_id].strip()
+            ):
+                raise ValidationError(
+                    {"answers": f"Question '{question.title}' is required."}
+                )
 
         with transaction.atomic():
             response = Response.objects.create(
@@ -196,6 +198,7 @@ class PublicSubmitView(APIView):
 
         # Enqueue notification email to manager
         from .tasks import send_manager_notification
+
         send_manager_notification.delay(
             {
                 "manager_email": version.form.owner.email,
@@ -249,14 +252,12 @@ class ResponseListView(generics.ListAPIView):
         form = generics.get_object_or_404(
             Form, id=form_id, owner_id=self.request.user.id
         )
-        version = generics.get_object_or_404(
-            FormVersion, id=version_id, form=form
-        )
+        version = generics.get_object_or_404(FormVersion, id=version_id, form=form)
 
-        return Response.objects.filter(
-            interview_token__form_send__form_version=version
-        ).select_related("interview_token").prefetch_related(
-            "answers__question"
+        return (
+            Response.objects.filter(interview_token__form_send__form_version=version)
+            .select_related("interview_token")
+            .prefetch_related("answers__question")
         )
 
 
@@ -275,12 +276,10 @@ class ResponseDetailView(generics.RetrieveAPIView):
         form = generics.get_object_or_404(
             Form, id=form_id, owner_id=self.request.user.id
         )
-        version = generics.get_object_or_404(
-            FormVersion, id=version_id, form=form
-        )
+        version = generics.get_object_or_404(FormVersion, id=version_id, form=form)
 
-        return Response.objects.filter(
-            interview_token__form_send__form_version=version
-        ).select_related("interview_token").prefetch_related(
-            "answers__question"
+        return (
+            Response.objects.filter(interview_token__form_send__form_version=version)
+            .select_related("interview_token")
+            .prefetch_related("answers__question")
         )

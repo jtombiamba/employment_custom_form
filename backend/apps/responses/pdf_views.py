@@ -1,21 +1,21 @@
 import hashlib
-import os
 
-from django.conf import settings
-from django.core.files.base import ContentFile
 from django.template.loader import render_to_string
-from rest_framework import generics, status
+from rest_framework import generics
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response as DRFResponse
 from rest_framework.views import APIView
 from weasyprint import HTML
 
-from apps.forms.models import Form, FormVersion, Question
-from .models import Answer, IntervieweeToken, Response
+from apps.forms.models import Form, FormVersion
+
+from .models import IntervieweeToken, Response
 
 
-def _generate_pdf_html(response_obj: Response, form_title: str, version_number: int) -> str:
+def _generate_pdf_html(
+    response_obj: Response, form_title: str, version_number: int
+) -> str:
     """Render the response as HTML for PDF generation."""
     answers = []
     for answer in response_obj.answers.select_related("question").order_by(
@@ -23,7 +23,8 @@ def _generate_pdf_html(response_obj: Response, form_title: str, version_number: 
     ):
         answers.append(
             {
-                "question_label": answer.question.title or f"Question {answer.question.order_index + 1}",
+                "question_label": answer.question.title
+                or f"Question {answer.question.order_index + 1}",
                 "value": answer.value,
             }
         )
@@ -47,7 +48,9 @@ def _generate_pdf(pdf_html: str) -> bytes:
 
 def _make_filename(form_title: str, email: str) -> str:
     """Create a sanitized filename for the PDF."""
-    safe_title = "".join(c if c.isalnum() or c in " _-" else "_" for c in form_title)[:50]
+    safe_title = "".join(c if c.isalnum() or c in " _-" else "_" for c in form_title)[
+        :50
+    ]
     safe_email = email.split("@")[0][:30]
     return f"{safe_title}_{safe_email}.pdf"
 
@@ -58,12 +61,8 @@ class ManagerResponsePDFView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, form_id, version_id, response_id):
-        form = generics.get_object_or_404(
-            Form, id=form_id, owner_id=request.user.id
-        )
-        version = generics.get_object_or_404(
-            FormVersion, id=version_id, form=form
-        )
+        form = generics.get_object_or_404(Form, id=form_id, owner_id=request.user.id)
+        version = generics.get_object_or_404(FormVersion, id=version_id, form=form)
         response_obj = generics.get_object_or_404(
             Response, id=response_id, interview_token__form_send__form_version=version
         )
@@ -101,7 +100,9 @@ class PublicResponsePDFView(APIView):
             raise NotFound("No response data found.")
 
         version = interview_token.form_send.form_version
-        pdf_html = _generate_pdf_html(response_obj, version.form.title, version.version_number)
+        pdf_html = _generate_pdf_html(
+            response_obj, version.form.title, version.version_number
+        )
         pdf_bytes = _generate_pdf(pdf_html)
         filename = _make_filename(version.form.title, interview_token.email)
 

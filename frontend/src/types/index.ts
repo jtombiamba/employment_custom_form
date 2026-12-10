@@ -5,7 +5,8 @@ export interface Choice {
   value: string;
 }
 
-export type QuestionType = "integer" | "decimal" | "single_choice" | "multiple_choice" | "short_text" | "long_text";
+export type QuestionType =
+  "integer" | "decimal" | "single_choice" | "multiple_choice" | "short_text" | "long_text";
 
 export interface Question {
   id: string;

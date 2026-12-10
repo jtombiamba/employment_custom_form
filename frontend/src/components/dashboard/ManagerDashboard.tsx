@@ -16,13 +16,9 @@ export function ManagerDashboard() {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white shadow-sm">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">
-            Custom Form Builder
-          </h1>
+          <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">Custom Form Builder</h1>
           <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-gray-600 sm:inline">
-              {user?.email}
-            </span>
+            <span className="hidden text-sm text-gray-600 sm:inline">{user?.email}</span>
             <button
               onClick={handleLogout}
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
@@ -35,12 +31,8 @@ export function ManagerDashboard() {
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6">
-          <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">
-            My Forms
-          </h2>
-          <p className="mt-1 text-sm text-gray-600">
-            Create and manage your custom forms
-          </p>
+          <h2 className="text-xl font-semibold text-gray-900 sm:text-2xl">My Forms</h2>
+          <p className="mt-1 text-sm text-gray-600">Create and manage your custom forms</p>
         </div>
 
         <FormList />

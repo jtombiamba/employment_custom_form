@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -16,72 +15,160 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='Form',
+            name="Form",
             fields=[
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('id', models.UUIDField(default=uuid_extensions.uuid7, editable=False, primary_key=True, serialize=False)),
-                ('title', models.CharField(max_length=255)),
-                ('description', models.TextField(blank=True, default='')),
-                ('is_archived', models.BooleanField(default=False)),
-                ('owner', models.ForeignKey(db_column='owner_id', on_delete=django.db.models.deletion.CASCADE, related_name='forms', to=settings.AUTH_USER_MODEL)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid_extensions.uuid7,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("title", models.CharField(max_length=255)),
+                ("description", models.TextField(blank=True, default="")),
+                ("is_archived", models.BooleanField(default=False)),
+                (
+                    "owner",
+                    models.ForeignKey(
+                        db_column="owner_id",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="forms",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'db_table': 'forms',
-                'ordering': ['-updated_at'],
+                "db_table": "forms",
+                "ordering": ["-updated_at"],
             },
         ),
         migrations.CreateModel(
-            name='FormVersion',
+            name="FormVersion",
             fields=[
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('id', models.UUIDField(default=uuid_extensions.uuid7, editable=False, primary_key=True, serialize=False)),
-                ('version_number', models.PositiveIntegerField()),
-                ('schema_snapshot', models.JSONField(blank=True, null=True)),
-                ('status', models.CharField(choices=[('draft', 'Draft'), ('validated', 'Validated'), ('published', 'Published')], default='draft', max_length=20)),
-                ('validated_at', models.DateTimeField(blank=True, null=True)),
-                ('form', models.ForeignKey(db_column='form_id', on_delete=django.db.models.deletion.CASCADE, related_name='versions', to='forms.form')),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid_extensions.uuid7,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("version_number", models.PositiveIntegerField()),
+                ("schema_snapshot", models.JSONField(blank=True, null=True)),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("draft", "Draft"),
+                            ("validated", "Validated"),
+                            ("published", "Published"),
+                        ],
+                        default="draft",
+                        max_length=20,
+                    ),
+                ),
+                ("validated_at", models.DateTimeField(blank=True, null=True)),
+                (
+                    "form",
+                    models.ForeignKey(
+                        db_column="form_id",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="versions",
+                        to="forms.form",
+                    ),
+                ),
             ],
             options={
-                'db_table': 'form_versions',
-                'ordering': ['-version_number'],
-                'unique_together': {('form', 'version_number')},
+                "db_table": "form_versions",
+                "ordering": ["-version_number"],
+                "unique_together": {("form", "version_number")},
             },
         ),
         migrations.CreateModel(
-            name='Question',
+            name="Question",
             fields=[
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('id', models.UUIDField(default=uuid_extensions.uuid7, editable=False, primary_key=True, serialize=False)),
-                ('order_index', models.PositiveIntegerField(default=0)),
-                ('question_type', models.CharField(choices=[('integer', 'Integer'), ('decimal', 'Decimal'), ('single_choice', 'Single Choice'), ('multiple_choice', 'Multiple Choice'), ('short_text', 'Short Text'), ('long_text', 'Long Text')], max_length=20)),
-                ('title', models.CharField(blank=True, default='', max_length=255)),
-                ('label', models.TextField(blank=True, default='')),
-                ('is_required', models.BooleanField(default=False)),
-                ('extra_config', models.JSONField(blank=True, default=dict)),
-                ('form_version', models.ForeignKey(db_column='form_version_id', on_delete=django.db.models.deletion.CASCADE, related_name='questions', to='forms.formversion')),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid_extensions.uuid7,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("order_index", models.PositiveIntegerField(default=0)),
+                (
+                    "question_type",
+                    models.CharField(
+                        choices=[
+                            ("integer", "Integer"),
+                            ("decimal", "Decimal"),
+                            ("single_choice", "Single Choice"),
+                            ("multiple_choice", "Multiple Choice"),
+                            ("short_text", "Short Text"),
+                            ("long_text", "Long Text"),
+                        ],
+                        max_length=20,
+                    ),
+                ),
+                ("title", models.CharField(blank=True, default="", max_length=255)),
+                ("label", models.TextField(blank=True, default="")),
+                ("is_required", models.BooleanField(default=False)),
+                ("extra_config", models.JSONField(blank=True, default=dict)),
+                (
+                    "form_version",
+                    models.ForeignKey(
+                        db_column="form_version_id",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="questions",
+                        to="forms.formversion",
+                    ),
+                ),
             ],
             options={
-                'db_table': 'questions',
-                'ordering': ['order_index'],
+                "db_table": "questions",
+                "ordering": ["order_index"],
             },
         ),
         migrations.CreateModel(
-            name='Choice',
+            name="Choice",
             fields=[
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('id', models.UUIDField(default=uuid_extensions.uuid7, editable=False, primary_key=True, serialize=False)),
-                ('order_index', models.PositiveIntegerField(default=0)),
-                ('label', models.CharField(max_length=255)),
-                ('value', models.CharField(max_length=255)),
-                ('question', models.ForeignKey(db_column='question_id', on_delete=django.db.models.deletion.CASCADE, related_name='choices', to='forms.question')),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid_extensions.uuid7,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                ("order_index", models.PositiveIntegerField(default=0)),
+                ("label", models.CharField(max_length=255)),
+                ("value", models.CharField(max_length=255)),
+                (
+                    "question",
+                    models.ForeignKey(
+                        db_column="question_id",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="choices",
+                        to="forms.question",
+                    ),
+                ),
             ],
             options={
-                'db_table': 'choices',
-                'ordering': ['order_index'],
+                "db_table": "choices",
+                "ordering": ["order_index"],
             },
         ),
     ]

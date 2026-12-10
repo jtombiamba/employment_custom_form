@@ -9,6 +9,6 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 # Beat schedule
-from .celery_beat_schedule import beat_schedule  # noqa: E402
+from .celery_beat_schedule import beat_schedule
 
 app.conf.beat_schedule = beat_schedule

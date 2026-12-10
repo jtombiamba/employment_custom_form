@@ -15,9 +15,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true });
 }
 
-test("create a questionnaire, answer it, and retrieve the answers", async ({
-  page,
-}) => {
+test("create a questionnaire, answer it, and retrieve the answers", async ({ page }) => {
   const runId = Date.now();
   const managerEmail = `manager+${runId}@example.com`;
   const intervieweeEmail = `interviewee+${runId}@example.com`;
@@ -49,8 +47,7 @@ test("create a questionnaire, answer it, and retrieve the answers", async ({
   await page.locator("#form-desc").fill("Collect new hire information");
 
   const listRespPromise = page.waitForResponse(
-    (r) =>
-      r.request().method() === "GET" && /\/api\/forms\/\??$/.test(new URL(r.url()).pathname),
+    (r) => r.request().method() === "GET" && /\/api\/forms\/\??$/.test(new URL(r.url()).pathname),
   );
   await page.getByRole("button", { name: "Create Form" }).click();
   const listResp = await listRespPromise;
@@ -58,9 +55,7 @@ test("create a questionnaire, answer it, and retrieve the answers", async ({
   const created = listData.find((f) => f.title === "Onboarding Questionnaire");
   const formId = created!.id;
 
-  await expect(
-    page.getByRole("heading", { name: "Onboarding Questionnaire" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onboarding Questionnaire" })).toBeVisible();
   await shot(page, "01-dashboard-form-created");
 
   // ---------------------------------------------------------------------
@@ -163,16 +158,11 @@ test("create a questionnaire, answer it, and retrieve the answers", async ({
     intervieweePage.getByRole("heading", { name: "Onboarding Questionnaire" }),
   ).toBeVisible();
 
-  await intervieweePage
-    .getByPlaceholder("Your answer")
-    .first()
-    .fill("Jane Doe");
+  await intervieweePage.getByPlaceholder("Your answer").first().fill("Jane Doe");
   await intervieweePage.getByLabel("Yes").check();
   await shot(intervieweePage, "05-interviewee-filled");
 
-  await intervieweePage
-    .getByRole("button", { name: "Submit Response" })
-    .click();
+  await intervieweePage.getByRole("button", { name: "Submit Response" }).click();
 
   await expect(intervieweePage.getByText("Thank You!")).toBeVisible();
   await expect(intervieweePage.getByText("Jane Doe")).toBeVisible();

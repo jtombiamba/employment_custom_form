@@ -1,9 +1,12 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -11,6 +14,8 @@ from .authentication import CookieJWTAuthentication
 from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 
 User = get_user_model()
+
+logger = logging.getLogger(__name__)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -51,7 +56,7 @@ class RefreshTokenView(APIView):
             token = RefreshToken(refresh)
             access_token = token.access_token
             return Response({"access": str(access_token)})
-        except Exception:
+        except TokenError:
             return Response(
                 {"error": "Invalid or expired refresh token"},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -93,8 +98,8 @@ class LogoutView(APIView):
             if refresh_token:
                 token = RefreshToken(refresh_token)
                 token.blacklist()
-        except Exception:
-            pass
+        except TokenError as exc:
+            logger.warning("Failed to blacklist refresh token: %s", exc)
 
         response.delete_cookie(
             settings.AUTH_COOKIE_NAME,

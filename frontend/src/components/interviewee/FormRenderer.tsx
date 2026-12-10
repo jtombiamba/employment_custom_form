@@ -16,14 +16,10 @@ export function FormRenderer({ questions, answers, onChange, errors }: FormRende
             {question.title || `Question ${question.order_index + 1}`}
             {question.is_required && <span className="ml-1 text-red-600">*</span>}
           </label>
-          {question.label && (
-            <p className="mt-1 text-sm text-gray-500">{question.label}</p>
-          )}
+          {question.label && <p className="mt-1 text-sm text-gray-500">{question.label}</p>}
 
           <div className="mt-3">
-            {renderInput(question, answers[question.id] || "", (val) =>
-              onChange(question.id, val),
-            )}
+            {renderInput(question, answers[question.id] || "", (val) => onChange(question.id, val))}
           </div>
 
           {errors[question.id] && (
@@ -35,11 +31,7 @@ export function FormRenderer({ questions, answers, onChange, errors }: FormRende
   );
 }
 
-function renderInput(
-  question: Question,
-  value: string,
-  onChange: (val: string) => void,
-) {
+function renderInput(question: Question, value: string, onChange: (val: string) => void) {
   const inputClass =
     "mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
   const extra = question.extra_config || {};

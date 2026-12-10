@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { DndContext, closestCenter, DragEndEvent } from "@dnd-kit/core";
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-  arrayMove,
-} from "@dnd-kit/sortable";
+import { SortableContext, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { getForm } from "../../api/forms";
 import {
   listVersions,
@@ -126,7 +122,7 @@ export function FormBuilderPage() {
     }
   };
 
-  const handleUpdateQuestion = async (data: Partial<typeof questions[0]>) => {
+  const handleUpdateQuestion = async (data: Partial<(typeof questions)[0]>) => {
     if (!formId || !currentVersion || !selectedQuestionId) return;
     storeUpdateQuestion(selectedQuestionId, data);
     try {
@@ -245,10 +241,6 @@ export function FormBuilderPage() {
     }
   };
 
-  if (isSaving) {
-
-  }
-
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -276,13 +268,16 @@ export function FormBuilderPage() {
               className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m0 0l-7 7" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 19l-7-7m0 0l7-7m0 0l-7 7"
+                />
               </svg>
             </button>
             <div>
-              <h1 className="text-base font-semibold text-gray-900 sm:text-lg">
-                {form.title}
-              </h1>
+              <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{form.title}</h1>
               <p className="text-xs text-gray-500">
                 Version {currentVersion.version_number} &middot;{" "}
                 <span
@@ -296,6 +291,7 @@ export function FormBuilderPage() {
                 >
                   {currentVersion.status}
                 </span>
+                {isSaving && <span className="ml-2 text-xs text-indigo-500">Saving…</span>}
               </p>
             </div>
           </div>
@@ -319,9 +315,7 @@ export function FormBuilderPage() {
             )}
             {(currentVersion.status === "validated" || currentVersion.status === "published") && (
               <button
-                onClick={() =>
-                  navigate(`/forms/${formId}/versions/${currentVersion.id}/responses`)
-                }
+                onClick={() => navigate(`/forms/${formId}/versions/${currentVersion.id}/responses`)}
                 className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:px-4 sm:text-base"
               >
                 Responses
@@ -340,15 +334,14 @@ export function FormBuilderPage() {
       </header>
 
       {/* Main content */}
-      <div className={`mx-auto flex max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:px-8 ${isDesktop ? "flex-row" : "flex-col"}`}>
+      <div
+        className={`mx-auto flex max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:px-8 ${isDesktop ? "flex-row" : "flex-col"}`}
+      >
         {/* Left: Question palette + canvas */}
         <div className={`${isDesktop ? "flex-1" : "w-full"} space-y-4`}>
           <QuestionTypePalette onAddQuestion={handleAddQuestion} isEditable={isEditable} />
 
-          <DndContext
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
+          <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext
               items={questions.map((q) => q.id)}
               strategy={verticalListSortingStrategy}

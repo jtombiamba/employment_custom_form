@@ -23,7 +23,6 @@ interface QuestionTypePaletteProps {
   isEditable: boolean;
 }
 
-
 export function QuestionTypePalette({ onAddQuestion, isEditable }: QuestionTypePaletteProps) {
   return (
     <div className="space-y-2">

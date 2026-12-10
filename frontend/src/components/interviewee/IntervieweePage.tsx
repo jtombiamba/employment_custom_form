@@ -112,11 +112,7 @@ export function IntervieweePage() {
   if (response && form) {
     return (
       <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
-        <FormSubmittedView
-          formTitle={form.form_title}
-          response={response}
-          token={token!}
-        />
+        <FormSubmittedView formTitle={form.form_title} response={response} token={token!} />
       </div>
     );
   }
@@ -126,9 +122,7 @@ export function IntervieweePage() {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
         <div className="rounded-lg bg-white p-6 text-center shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Unable to Load Form
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900">Unable to Load Form</h2>
           <p className="mt-2 text-sm text-gray-600">
             This invitation link may be invalid, expired, or already used.
           </p>
@@ -142,15 +136,11 @@ export function IntervieweePage() {
       {/* Header */}
       <header className="bg-white shadow-sm">
         <div className="mx-auto max-w-3xl px-4 py-4 sm:px-6 lg:px-8">
-          <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">
-            {form.form_title}
-          </h1>
+          <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">{form.form_title}</h1>
           {form.form_description && (
             <p className="mt-1 text-sm text-gray-600">{form.form_description}</p>
           )}
-          <p className="mt-1 text-xs text-gray-500">
-            Version {form.version_number}
-          </p>
+          <p className="mt-1 text-xs text-gray-500">Version {form.version_number}</p>
         </div>
       </header>
 

@@ -13,9 +13,7 @@ export function AuthPage() {
             Custom Form Builder
           </h1>
           <p className="mt-2 text-sm text-gray-600">
-            {view === "login"
-              ? "Sign in to your account"
-              : "Create a new account"}
+            {view === "login" ? "Sign in to your account" : "Create a new account"}
           </p>
         </div>
 

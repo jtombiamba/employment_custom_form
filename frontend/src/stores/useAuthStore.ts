@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { setAccessToken, getAccessToken } from "../api/client";
-import { login as apiLogin, register as apiRegister, logout as apiLogout, getMe, getSession, User } from "../api/auth";
+import {
+  login as apiLogin,
+  register as apiRegister,
+  logout as apiLogout,
+  getMe,
+  getSession,
+  User,
+} from "../api/auth";
 import { extractApiError } from "../utils/errors";
 
 interface AuthState {
@@ -15,7 +22,12 @@ interface AuthState {
 
   // Actions
   login: (email: string, password: string) => Promise<void>;
-  register: (data: { email: string; password: string; first_name?: string; last_name?: string }) => Promise<void>;
+  register: (data: {
+    email: string;
+    password: string;
+    first_name?: string;
+    last_name?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   setAuthModalOpen: (open: boolean) => void;

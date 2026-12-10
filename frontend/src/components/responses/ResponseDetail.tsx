@@ -67,13 +67,16 @@ export function ResponseDetail() {
               className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m0 0l-7 7" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 19l-7-7m0 0l7-7m0 0l-7 7"
+                />
               </svg>
             </button>
             <div>
-              <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">
-                Response Detail
-              </h1>
+              <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">Response Detail</h1>
               <p className="text-xs text-gray-500">
                 From {response.interviewee_email} &middot;{" "}
                 {new Date(response.submitted_at).toLocaleString()}
@@ -95,9 +98,7 @@ export function ResponseDetail() {
                 {answer.question_title || `Question ${answer.question_id}`}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-sm text-gray-900 sm:text-base">
-                {answer.value || (
-                  <span className="italic text-gray-400">(No answer)</span>
-                )}
+                {answer.value || <span className="italic text-gray-400">(No answer)</span>}
               </p>
             </div>
           ))}

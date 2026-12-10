@@ -1,5 +1,3 @@
-import uuid
-
 from django.db import models
 
 from utils.models import TimestampMixin, UUIDMixin
@@ -18,7 +16,7 @@ class Form(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "forms"
-        ordering = ["-updated_at"]
+        ordering = ["-updated_at"]  # noqa: RUF012
 
     def __str__(self):
         return self.title
@@ -28,11 +26,11 @@ class Form(UUIDMixin, TimestampMixin):
 
 
 class FormVersion(UUIDMixin, TimestampMixin):
-    STATUS_CHOICES = [
+    STATUS_CHOICES = (
         ("draft", "Draft"),
         ("validated", "Validated"),
         ("published", "Published"),
-    ]
+    )
 
     form = models.ForeignKey(
         Form,
@@ -47,7 +45,7 @@ class FormVersion(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "form_versions"
-        ordering = ["-version_number"]
+        ordering = ["-version_number"]  # noqa: RUF012
         unique_together = ("form", "version_number")
 
     def __str__(self):
@@ -63,14 +61,14 @@ class FormVersion(UUIDMixin, TimestampMixin):
 
 
 class Question(UUIDMixin, TimestampMixin):
-    TYPE_CHOICES = [
+    TYPE_CHOICES = (
         ("integer", "Integer"),
         ("decimal", "Decimal"),
         ("single_choice", "Single Choice"),
         ("multiple_choice", "Multiple Choice"),
         ("short_text", "Short Text"),
         ("long_text", "Long Text"),
-    ]
+    )
 
     form_version = models.ForeignKey(
         FormVersion,
@@ -87,7 +85,7 @@ class Question(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "questions"
-        ordering = ["order_index"]
+        ordering = ["order_index"]  # noqa: RUF012
 
     def __str__(self):
         return f"{self.title} ({self.question_type})"
@@ -106,7 +104,7 @@ class Choice(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "choices"
-        ordering = ["order_index"]
+        ordering = ["order_index"]  # noqa: RUF012
 
     def __str__(self):
         return self.label
