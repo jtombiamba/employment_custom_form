@@ -20,6 +20,7 @@ import { HandwritingPad } from "./HandwritingPad";
 import { HUD, type ChallengeStatus } from "./HUD";
 import { Mascot, type MascotMood } from "./Mascot";
 import { NumberPad } from "./NumberPad";
+import { StarBurst } from "./StarBurst";
 
 export function QuestPlayer() {
   const { pin } = useParams<{ pin: string }>();
@@ -34,7 +35,7 @@ export function QuestPlayer() {
   const [numberValue, setNumberValue] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [mascotMood, setMascotMood] = useState<MascotMood>("idle");
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => localStorage.getItem("quest-muted") === "1");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [transcribedText, setTranscribedText] = useState<string | null>(null);
   const [completion, setCompletion] = useState<CompletionResult | null>(null);
@@ -54,6 +55,14 @@ export function QuestPlayer() {
     },
     [muted],
   );
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => {
+      const next = !m;
+      localStorage.setItem("quest-muted", next ? "1" : "0");
+      return next;
+    });
+  }, []);
 
   const loadQuest = useCallback(async () => {
     if (!pin) return;
@@ -176,8 +185,11 @@ export function QuestPlayer() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#FFD166] to-[#FF8C7A] p-6">
         <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
-          <div className="text-6xl">🏆</div>
-          <h1 className="mt-4 text-3xl font-bold text-gray-900">Bravo !</h1>
+          <div className="mx-auto h-32 w-32">
+            <Mascot mood="cheer" />
+          </div>
+          <div className="mt-2 text-6xl">🏆</div>
+          <h1 className="mt-2 text-3xl font-bold text-gray-900">Bravo !</h1>
           <p className="mt-2 text-lg text-gray-600">Tu as terminé la quête !</p>
           <p className="mt-4 text-4xl font-bold text-[#FF8C7A]">
             {completion.score} / {completion.total_points}
@@ -201,18 +213,19 @@ export function QuestPlayer() {
           score={score}
           totalPoints={totalPoints}
           muted={muted}
-          onToggleMute={() => setMuted((m) => !m)}
+          onToggleMute={toggleMute}
         />
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {/* Left: mascot & celebration zone */}
-          <div className="flex flex-col items-center justify-center rounded-3xl p-6">
+          <div className="relative flex flex-col items-center justify-center rounded-3xl p-6">
             <div className="h-48 w-48 md:h-64 md:w-64">
               <Mascot mood={mascotMood} />
             </div>
             {mascotMood === "cheer" && (
               <p className="mt-2 text-xl font-bold text-white">🌟 Bravo ! 🌟</p>
             )}
+            {mascotMood === "cheer" && <StarBurst />}
           </div>
 
           {/* Right: question & input zone */}

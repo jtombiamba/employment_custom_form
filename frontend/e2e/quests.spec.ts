@@ -406,6 +406,69 @@ test("parent views the mastery report after a child plays", async ({ page }) => 
   await expect(page.getByText("1 à refaire")).toBeVisible();
 });
 
+test("mascot celebrates with a star burst and mute persists", async ({ page }) => {
+  const runId = Date.now();
+  const email = `polish+${runId}@example.com`;
+
+  await register(page, email);
+  await page.getByRole("link", { name: /Quêtes/ }).click();
+  await page.waitForURL("**/quests");
+
+  await page.locator("#quest-title").fill("Fête des étoiles");
+  const createRespPromise = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  const createResp = await createRespPromise;
+  const pin = (await createResp.json()).share_pin as string;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Fête des étoiles" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  const addNumberChallenge = async (text: string, answer: string) => {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+    await page.locator("#ch-display").fill(text);
+    await page.locator("#ch-answer").fill(answer);
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  };
+
+  await addNumberChallenge("Combien font 2 + 2 ?", "4");
+  await addNumberChallenge("Combien font 3 + 3 ?", "6");
+
+  const kidPage = await page.context().newPage();
+  await kidPage.goto(`/play/${pin}`);
+  await expect(kidPage.getByText("Combien font 2 + 2 ?")).toBeVisible();
+
+  // Mute toggle changes state
+  const muteButton = kidPage.getByRole("button", { name: "Couper le son" });
+  await muteButton.click();
+  await expect(kidPage.getByRole("button", { name: "Activer le son" })).toBeVisible();
+
+  // Correct answer triggers star burst celebration
+  await kidPage.getByRole("button", { name: "4", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByTestId("star-burst")).toBeVisible();
+  await expect(kidPage.getByText("🌟 Bravo ! 🌟")).toBeVisible();
+
+  // Finish the quest
+  await expect(kidPage.getByText("Combien font 3 + 3 ?")).toBeVisible({ timeout: 5000 });
+  await kidPage.getByRole("button", { name: "6", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
+});
+
 test("parent generates quest challenges with the magic builder", async ({ page }) => {
   const runId = Date.now();
   const email = `magic+${runId}@example.com`;
