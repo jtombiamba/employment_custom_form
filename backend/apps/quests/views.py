@@ -12,9 +12,11 @@ from .serializers import (
     ChallengeSerializer,
     ChallengeWriteSerializer,
     QuestCreateSerializer,
+    QuestGenerateSerializer,
     QuestSerializer,
     QuestUpdateSerializer,
 )
+from .services.ai import generate_challenges
 
 
 class QuestListCreateView(generics.ListCreateAPIView):
@@ -118,3 +120,22 @@ class ChallengeReorderView(APIView):
             Challenge.objects.filter(id=c_id).update(order_index=idx)
 
         return Response({"message": "Défis réordonnés"})
+
+
+class QuestGenerateView(APIView):
+    """Generate a list of challenges via AI (mock by default)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        serializer = QuestGenerateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        challenges = generate_challenges(
+            grade=data["grade"],
+            subject=data["subject"],
+            topic=data.get("topic", ""),
+            count=data["count"],
+        )
+        return Response({"challenges": challenges})

@@ -69,3 +69,17 @@ export async function reorderChallenges(questId: string, challengeIds: string[])
     challenge_ids: challengeIds,
   });
 }
+
+export interface GenerateQuestPayload {
+  grade: string;
+  subject: string;
+  topic?: string;
+  count: number;
+}
+
+export async function generateQuestChallenges(
+  payload: GenerateQuestPayload,
+): Promise<ChallengePayload[]> {
+  const { data } = await api.post<{ challenges: ChallengePayload[] }>("/quests/generate/", payload);
+  return data.challenges;
+}

@@ -7,12 +7,13 @@ import {
   listChallenges,
   updateChallenge,
 } from "../../api/quests";
-import type { Challenge, ChallengeInputType } from "../../types/quests";
+import type { Challenge, ChallengeInputType, ChallengePayload } from "../../types/quests";
 import { INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
 import { useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { ChallengeEditor } from "./ChallengeEditor";
+import { MagicBuilder } from "./MagicBuilder";
 
 export function QuestBuilder() {
   const { id: questId } = useParams<{ id: string }>();
@@ -110,6 +111,22 @@ export function QuestBuilder() {
     }
   };
 
+  const handleGenerated = async (challenges: ChallengePayload[]) => {
+    if (!questId) return;
+    setIsSaving(true);
+    try {
+      for (const payload of challenges) {
+        await createChallenge(questId, payload);
+      }
+      setChallenges(await listChallenges(questId));
+      success(`${challenges.length} défis ajoutés !`);
+    } catch (err) {
+      showError(extractApiError(err).message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -163,6 +180,14 @@ export function QuestBuilder() {
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
         <div className="flex-1 space-y-4">
+          {isEditable && (
+            <MagicBuilder
+              defaultGrade={quest.target_grade}
+              isEnabled={isEditable}
+              onGenerated={handleGenerated}
+              onError={(msg) => showError(msg)}
+            />
+          )}
           {isEditable && (
             <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
               <p className="mb-2 text-sm font-medium text-gray-700">Ajouter un défi :</p>

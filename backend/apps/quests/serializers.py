@@ -162,3 +162,12 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
 
 class ChallengeReorderSerializer(serializers.Serializer):
     challenge_ids = serializers.ListField(child=serializers.UUIDField())
+
+
+class QuestGenerateSerializer(serializers.Serializer):
+    grade = serializers.ChoiceField(choices=[g[0] for g in Quest.GRADE_CHOICES])
+    subject = serializers.ChoiceField(
+        choices=["math", "reading", "mixed"], default="math"
+    )
+    topic = serializers.CharField(required=False, allow_blank=True, default="")
+    count = serializers.IntegerField(min_value=1, max_value=15, default=5)

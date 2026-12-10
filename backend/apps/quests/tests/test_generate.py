@@ -1,0 +1,60 @@
+import pytest
+
+
+@pytest.mark.django_db
+class TestQuestGenerate:
+    def test_generate_math_challenges(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CE1", "subject": "math", "count": 3},
+            format="json",
+        )
+        assert resp.status_code == 200
+        challenges = resp.data["challenges"]
+        assert len(challenges) == 3
+        for challenge in challenges:
+            assert challenge["subject"] == "math"
+            assert challenge["input_type"] == "number_pad"
+            assert challenge["display_text"]
+            assert challenge["expected_answer"]
+
+    def test_generate_reading_challenges_have_options(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CP", "subject": "reading", "count": 2},
+            format="json",
+        )
+        assert resp.status_code == 200
+        challenges = resp.data["challenges"]
+        assert len(challenges) == 2
+        for challenge in challenges:
+            assert challenge["input_type"] == "multiple_choice"
+            assert len(challenge["options"]) == 3
+            assert challenge["recognition_mode"] == "option"
+
+    def test_generate_respects_count_limit(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CP", "subject": "mixed", "count": 15},
+            format="json",
+        )
+        assert resp.status_code == 200
+        assert len(resp.data["challenges"]) == 15
+
+    def test_generate_rejects_invalid_count(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CP", "subject": "math", "count": 99},
+            format="json",
+        )
+        assert resp.status_code == 400
+
+    def test_generate_requires_auth(self, api_client):
+        assert (
+            api_client.post(
+                "/api/quests/generate/",
+                {"grade": "CP", "subject": "math", "count": 2},
+                format="json",
+            ).status_code
+            == 401
+        )

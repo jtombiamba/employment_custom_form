@@ -123,3 +123,44 @@ test("parent builds a quest with math and handwriting challenges", async ({ page
   await expect(choiceCard).toBeVisible();
   await expect(choiceCard.getByText("Choix multiple")).toBeVisible();
 });
+
+test("parent generates quest challenges with the magic builder", async ({ page }) => {
+  const runId = Date.now();
+  const email = `magic+${runId}@example.com`;
+
+  await register(page, email);
+
+  await page.getByRole("link", { name: /Quêtes/ }).click();
+  await page.waitForURL("**/quests");
+
+  await page.locator("#quest-title").fill("Génération magique");
+  await page.locator("#quest-grade").selectOption("CE2");
+  const createResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  await createResp;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Génération magique" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  await expect(page.getByRole("heading", { name: "Génération magique" })).toBeVisible();
+
+  await page.locator("#magic-subject").selectOption("math");
+  await page.locator("#magic-count").selectOption("8");
+
+  const generateResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/generate/"),
+  );
+  await page.getByRole("button", { name: "Générer", exact: true }).click();
+  await generateResp;
+
+  await expect(page.getByText("8 défis ajoutés !")).toBeVisible();
+
+  const cards = page.getByRole("listitem").filter({ hasText: "Clavier numérique" });
+  await expect(cards).toHaveCount(8);
+});
