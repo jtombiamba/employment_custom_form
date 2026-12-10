@@ -159,3 +159,31 @@ export interface CompletionResult {
   total_points: number;
   message: string;
 }
+
+export interface TopicStat {
+  topic: string;
+  attempts: number;
+  correct: number;
+  retries: number;
+  accuracy: number;
+}
+
+export interface ChallengeStat {
+  id: string;
+  display_text: string;
+  topic: string;
+  input_type: ChallengeInputType;
+  attempts: number;
+  correct: number;
+  retries: number;
+}
+
+export interface QuestReport {
+  quest: { id: string; title: string; target_grade: QuestGrade };
+  playthrough_count: number;
+  completed_count: number;
+  average_score: number;
+  total_points: number;
+  topics: TopicStat[];
+  challenges: ChallengeStat[];
+}

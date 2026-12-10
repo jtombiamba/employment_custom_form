@@ -1,5 +1,11 @@
 import api from "./client";
-import type { Challenge, ChallengePayload, Quest, QuestCreatePayload } from "../types/quests";
+import type {
+  Challenge,
+  ChallengePayload,
+  Quest,
+  QuestCreatePayload,
+  QuestReport,
+} from "../types/quests";
 
 export interface QuestUpdatePayload {
   title?: string;
@@ -37,6 +43,11 @@ export async function archiveQuest(id: string): Promise<void> {
 
 export async function publishQuest(id: string): Promise<Quest> {
   const { data } = await api.post<Quest>(`/quests/${id}/publish/`);
+  return data;
+}
+
+export async function getQuestReport(id: string): Promise<QuestReport> {
+  const { data } = await api.get<QuestReport>(`/quests/${id}/report/`);
   return data;
 }
 

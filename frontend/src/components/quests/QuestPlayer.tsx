@@ -118,6 +118,8 @@ export function QuestPlayer() {
       }
     } else {
       setMascotMood("idle");
+      setSelectedValue(null);
+      setNumberValue("");
     }
   };
 

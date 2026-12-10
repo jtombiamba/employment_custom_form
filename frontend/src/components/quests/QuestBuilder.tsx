@@ -196,6 +196,12 @@ export function QuestBuilder() {
                 Publier
               </button>
             )}
+            <Link
+              to={`/quests/${quest.id}/report`}
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              📊 Rapport
+            </Link>
             {quest.share_pin && (
               <Link
                 to={`/play/${quest.share_pin}`}

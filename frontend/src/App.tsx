@@ -11,6 +11,7 @@ import { IntervieweePage } from "./components/interviewee/IntervieweePage";
 import { QuestDashboard } from "./components/quests/QuestDashboard";
 import { QuestBuilder } from "./components/quests/QuestBuilder";
 import { QuestPlayer } from "./components/quests/QuestPlayer";
+import { Report } from "./components/quests/Report";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -88,6 +89,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <QuestBuilder />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/quests/:id/report"
+            element={
+              <ProtectedRoute>
+                <Report />
               </ProtectedRoute>
             }
           />

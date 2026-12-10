@@ -342,6 +342,70 @@ test("parent publishes a quest and shares a PIN link", async ({ page }) => {
   await expect(page.getByText("Publié")).toBeVisible();
 });
 
+test("parent views the mastery report after a child plays", async ({ page }) => {
+  const runId = Date.now();
+  const email = `report+${runId}@example.com`;
+
+  await register(page, email);
+  await page.getByRole("link", { name: /Quêtes/ }).click();
+  await page.waitForURL("**/quests");
+
+  await page.locator("#quest-title").fill("Quête à rapporter");
+  const createRespPromise = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  const createResp = await createRespPromise;
+  const { id: questId, share_pin: pin } = (await createResp.json()) as {
+    id: string;
+    share_pin: string;
+  };
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Quête à rapporter" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+    await page.locator("#ch-display").fill("Combien font 4 + 4 ?");
+    await page.locator("#ch-topic").fill("addition");
+    await page.locator("#ch-answer").fill("8");
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  // Child plays: one wrong answer, then a correct answer
+  const kidPage = await page.context().newPage();
+  await kidPage.goto(`/play/${pin}`);
+  await expect(kidPage.getByText("Combien font 4 + 4 ?")).toBeVisible();
+
+  await kidPage.getByRole("button", { name: "5", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByText("Pas tout à fait, réessaie ! 💪")).toBeVisible();
+
+  await kidPage.getByRole("button", { name: "8", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
+
+  // Parent views the report (SPA navigation to keep auth session)
+  await page.getByRole("link", { name: "📊 Rapport" }).click();
+  await page.waitForURL(`**/quests/${questId}/report`);
+  await expect(page.getByText(/Rapport : Quête à rapporter/)).toBeVisible();
+  await expect(page.getByText("Parties terminées")).toBeVisible();
+  await expect(page.getByText("1/2 bonnes")).toBeVisible();
+  await expect(page.getByText("1 à refaire")).toBeVisible();
+});
+
 test("parent generates quest challenges with the magic builder", async ({ page }) => {
   const runId = Date.now();
   const email = `magic+${runId}@example.com`;

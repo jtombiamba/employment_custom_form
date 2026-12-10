@@ -1,0 +1,74 @@
+import pytest
+
+from apps.quests.models import Attempt, Challenge, Playthrough, Quest
+
+
+@pytest.fixture
+def quest_with_playthroughs(user):
+    quest = Quest.objects.create(owner=user, title="Rapport", target_grade="CE1")
+    c1 = Challenge.objects.create(
+        quest=quest,
+        order_index=0,
+        input_type="number_pad",
+        topic="soustraction",
+        display_text="14 - 6 = ?",
+        expected_answer="8",
+        points=15,
+    )
+    c2 = Challenge.objects.create(
+        quest=quest,
+        order_index=1,
+        input_type="number_pad",
+        topic="addition",
+        display_text="5 + 5 = ?",
+        expected_answer="10",
+        points=15,
+    )
+
+    # One completed playthrough with a mix of correct/wrong/retry
+    p = Playthrough.objects.create(quest=quest, status="completed", score=15)
+    Attempt.objects.create(
+        playthrough=p, challenge=c1, is_correct=False, answered_value="9", retry_count=0
+    )
+    Attempt.objects.create(
+        playthrough=p, challenge=c1, is_correct=True, answered_value="8", retry_count=1
+    )
+    Attempt.objects.create(
+        playthrough=p, challenge=c2, is_correct=True, answered_value="10", retry_count=0
+    )
+
+    # One in-progress playthrough (should not count as completed)
+    Playthrough.objects.create(quest=quest, status="in_progress", score=0)
+    return quest
+
+
+@pytest.mark.django_db
+class TestQuestReport:
+    def test_report_aggregates_topics(self, auth_client, quest_with_playthroughs):
+        quest = quest_with_playthroughs
+        resp = auth_client.get(f"/api/quests/{quest.id}/report/")
+        assert resp.status_code == 200
+
+        assert resp.data["completed_count"] == 1
+        assert resp.data["playthrough_count"] == 2
+        assert resp.data["average_score"] == 15
+        assert resp.data["total_points"] == 30
+
+        topics = {t["topic"]: t for t in resp.data["topics"]}
+        assert topics["soustraction"]["attempts"] == 2
+        assert topics["soustraction"]["correct"] == 1
+        assert topics["soustraction"]["retries"] == 1
+        assert topics["soustraction"]["accuracy"] == 0.5
+        assert topics["addition"]["correct"] == 1
+
+    def test_report_challenges_show_retries(self, auth_client, quest_with_playthroughs):
+        quest = quest_with_playthroughs
+        resp = auth_client.get(f"/api/quests/{quest.id}/report/")
+        challenges = {c["display_text"]: c for c in resp.data["challenges"]}
+        assert challenges["14 - 6 = ?"]["attempts"] == 2
+        assert challenges["14 - 6 = ?"]["retries"] == 1
+        assert challenges["5 + 5 = ?"]["correct"] == 1
+
+    def test_report_non_owner_forbidden(self, other_client, quest_with_playthroughs):
+        resp = other_client.get(f"/api/quests/{quest_with_playthroughs.id}/report/")
+        assert resp.status_code == 404
