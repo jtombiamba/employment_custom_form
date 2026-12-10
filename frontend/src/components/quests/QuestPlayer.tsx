@@ -5,10 +5,17 @@ import {
   getPublicQuest,
   startPlaythrough,
   submitAttempt,
+  submitHandwritingAttempt,
 } from "../../api/publicQuests";
-import type { CompletionResult, PublicChallenge, PublicQuest } from "../../types/quests";
+import type {
+  AttemptResult,
+  CompletionResult,
+  PublicChallenge,
+  PublicQuest,
+} from "../../types/quests";
 import { extractApiError } from "../../utils/errors";
 import { ChoiceGrid } from "./ChoiceGrid";
+import { HandwritingPad } from "./HandwritingPad";
 import { HUD, type ChallengeStatus } from "./HUD";
 import { Mascot, type MascotMood } from "./Mascot";
 import { NumberPad } from "./NumberPad";
@@ -28,6 +35,7 @@ export function QuestPlayer() {
   const [mascotMood, setMascotMood] = useState<MascotMood>("idle");
   const [muted, setMuted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [transcribedText, setTranscribedText] = useState<string | null>(null);
   const [completion, setCompletion] = useState<CompletionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,37 +80,58 @@ export function QuestPlayer() {
     }
   }, [currentChallengeId, quest?.settings.auto_read_questions, speak, spokenText]);
 
+  const processResult = async (result: AttemptResult) => {
+    setScore(result.score);
+    setFeedback(result.feedback);
+    setTranscribedText(result.transcribed_text);
+
+    const nextStatuses = [...statuses];
+    nextStatuses[currentIndex] = result.is_correct ? "correct" : "retry";
+    setStatuses(nextStatuses);
+
+    if (result.is_correct) {
+      setMascotMood("cheer");
+      const isLast = nextStatuses.every((s) => s !== "pending");
+      if (isLast) {
+        const done = await completePlaythrough(playthroughId!);
+        setCompletion(done);
+      } else {
+        setTimeout(() => {
+          setSelectedValue(null);
+          setNumberValue("");
+          setTranscribedText(null);
+          setFeedback(null);
+          setMascotMood("idle");
+          setCurrentIndex((i) => i + 1);
+        }, 1200);
+      }
+    } else {
+      setMascotMood("idle");
+    }
+  };
+
   const handleSubmit = async (answer: string) => {
     if (!playthroughId || !challenge) return;
     setIsSubmitting(true);
     setMascotMood("thinking");
     try {
       const result = await submitAttempt(playthroughId, challenge.id, answer);
+      await processResult(result);
+    } catch (err) {
+      setFeedback(extractApiError(err).message);
+      setMascotMood("idle");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-      const nextStatuses = [...statuses];
-      nextStatuses[currentIndex] = result.is_correct ? "correct" : "retry";
-      setStatuses(nextStatuses);
-      setScore(result.score);
-      setFeedback(result.feedback);
-
-      if (result.is_correct) {
-        setMascotMood("cheer");
-        const isLast = nextStatuses.every((s) => s !== "pending");
-        if (isLast) {
-          const done = await completePlaythrough(playthroughId);
-          setCompletion(done);
-        } else {
-          setTimeout(() => {
-            setSelectedValue(null);
-            setNumberValue("");
-            setFeedback(null);
-            setMascotMood("idle");
-            setCurrentIndex((i) => i + 1);
-          }, 1200);
-        }
-      } else {
-        setMascotMood("idle");
-      }
+  const handleRecognize = async (imageBlob: Blob) => {
+    if (!playthroughId || !challenge) return;
+    setIsSubmitting(true);
+    setMascotMood("thinking");
+    try {
+      const result = await submitHandwritingAttempt(playthroughId, challenge.id, imageBlob);
+      await processResult(result);
     } catch (err) {
       setFeedback(extractApiError(err).message);
       setMascotMood("idle");
@@ -211,6 +240,8 @@ export function QuestPlayer() {
                 onSubmit={() => selectedValue && handleSubmit(selectedValue)}
                 disabled={isSubmitting}
               />
+            ) : challenge.input_type === "handwriting_pad" ? (
+              <HandwritingPad disabled={isSubmitting} onRecognize={handleRecognize} />
             ) : (
               <NumberPad
                 value={numberValue}
@@ -218,6 +249,12 @@ export function QuestPlayer() {
                 onSubmit={() => handleSubmit(numberValue)}
                 disabled={isSubmitting}
               />
+            )}
+
+            {transcribedText && (
+              <p className="mt-3 rounded-xl bg-[#eef7fb] px-3 py-2 text-center text-base font-semibold text-[#2b6f95]">
+                ✍️ J'ai lu : « {transcribedText} »
+              </p>
             )}
 
             {feedback && (

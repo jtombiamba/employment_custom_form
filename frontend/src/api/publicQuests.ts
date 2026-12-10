@@ -29,6 +29,22 @@ export async function submitAttempt(
   return data;
 }
 
+export async function submitHandwritingAttempt(
+  playthroughId: string,
+  challengeId: string,
+  imageBlob: Blob,
+): Promise<AttemptResult> {
+  const formData = new FormData();
+  formData.append("challenge_id", challengeId);
+  formData.append("image", imageBlob, "answer.png");
+  const { data } = await api.post<AttemptResult>(
+    `/public/playthroughs/${playthroughId}/attempts/`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return data;
+}
+
 export async function completePlaythrough(playthroughId: string): Promise<CompletionResult> {
   const { data } = await api.post<CompletionResult>(
     `/public/playthroughs/${playthroughId}/complete/`,

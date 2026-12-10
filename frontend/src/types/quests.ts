@@ -149,6 +149,7 @@ export interface AttemptResult {
   is_correct: boolean;
   points_awarded: number;
   score: number;
+  transcribed_text: string | null;
   correct_answer: string | null;
   feedback: string;
 }

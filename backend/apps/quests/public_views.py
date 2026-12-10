@@ -1,12 +1,13 @@
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Attempt, Challenge, Playthrough, Quest
 from .services.grading import grade_answer
+from .services.recognize import HandwritingRecognitionError, recognize
 
 
 class PlaythroughCreateSerializer(serializers.Serializer):
@@ -15,7 +16,7 @@ class PlaythroughCreateSerializer(serializers.Serializer):
 
 class AttemptSubmitSerializer(serializers.Serializer):
     challenge_id = serializers.UUIDField()
-    answer = serializers.CharField(allow_blank=True)
+    answer = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class PublicQuestView(APIView):
@@ -98,7 +99,24 @@ class PublicAttemptSubmitView(APIView):
         if challenge is None:
             raise NotFound("Défi introuvable.")
 
+        transcribed_text = None
         answer = serializer.validated_data["answer"]
+
+        if challenge.input_type == "handwriting_pad":
+            image = request.FILES.get("image")
+            if image is None:
+                raise ValidationError("Une image manuscrite est requise.")
+            try:
+                result = recognize(
+                    image.read(),
+                    recognition_mode=challenge.recognition_mode,
+                    expected_answer=challenge.expected_answer,
+                )
+            except HandwritingRecognitionError as exc:
+                raise ValidationError(str(exc))
+            transcribed_text = result["transcribed_text"]
+            answer = transcribed_text
+
         is_correct = grade_answer(challenge, answer)
 
         previous_attempts = Attempt.objects.filter(
@@ -125,6 +143,7 @@ class PublicAttemptSubmitView(APIView):
                 "is_correct": is_correct,
                 "points_awarded": points_awarded,
                 "score": playthrough.score,
+                "transcribed_text": transcribed_text,
                 "correct_answer": challenge.expected_answer if not is_correct else None,
                 "feedback": (
                     "Bravo, bonne réponse ! 🎉"

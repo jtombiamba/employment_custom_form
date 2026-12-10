@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface HandwritingPadProps {
+  disabled?: boolean;
+  onRecognize: (imageBlob: Blob) => void;
+}
+
+export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef(false);
+  const undoStackRef = useRef<string[]>([]);
+  const debounceRef = useRef<number | null>(null);
+  const [hasInk, setHasInk] = useState(false);
+
+  const resizeCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#2b2b2b";
+    }
+  }, []);
+
+  useEffect(() => {
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    return () => window.removeEventListener("resize", resizeCanvas);
+  }, [resizeCanvas]);
+
+  const getPos = (e: React.PointerEvent) => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (disabled) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    // Snapshot for undo
+    undoStackRef.current.push(canvas.toDataURL());
+    drawingRef.current = true;
+    canvas.setPointerCapture(e.pointerId);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    setHasInk(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!drawingRef.current) return;
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = getPos(e);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const handlePointerUp = () => {
+    if (!drawingRef.current) return;
+    drawingRef.current = false;
+
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.toBlob((blob) => {
+        if (blob) onRecognize(blob);
+      }, "image/png");
+    }, 900);
+  };
+
+  const clear = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    undoStackRef.current = [];
+    setHasInk(false);
+  };
+
+  const undo = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const snapshot = undoStackRef.current.pop();
+    if (snapshot) {
+      const img = new Image();
+      img.onload = () => {
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = snapshot;
+    }
+    if (undoStackRef.current.length === 0) setHasInk(false);
+  };
+
+  return (
+    <div className="space-y-3">
+      <canvas
+        ref={canvasRef}
+        data-testid="handwriting-pad"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        className="h-48 w-full rounded-2xl border-4 border-dashed border-[#8ECAE6] bg-white"
+        style={{ touchAction: "none" }}
+      />
+      <div className="flex gap-2">
+        <button
+          onClick={clear}
+          disabled={disabled || !hasInk}
+          className="flex-1 rounded-full bg-[#FFD166] py-2 text-sm font-bold text-gray-800 shadow hover:bg-amber-200 disabled:opacity-50"
+        >
+          Effacer
+        </button>
+        <button
+          onClick={undo}
+          disabled={disabled || !hasInk}
+          className="flex-1 rounded-full bg-[#8ECAE6] py-2 text-sm font-bold text-gray-900 shadow hover:bg-[#7bb8d4] disabled:opacity-50"
+        >
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}

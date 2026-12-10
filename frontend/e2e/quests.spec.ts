@@ -210,6 +210,85 @@ test("child plays a quest by PIN and earns points", async ({ page }) => {
   await expect(kidPage.getByText("30 / 30")).toBeVisible();
 });
 
+test("child draws on the handwriting pad and gets recognition", async ({ page }) => {
+  const runId = Date.now();
+  const email = `write+${runId}@example.com`;
+
+  await register(page, email);
+  await page.getByRole("link", { name: /Quêtes/ }).click();
+  await page.waitForURL("**/quests");
+
+  await page.locator("#quest-title").fill("Ardoise magique");
+  const createRespPromise = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  const createResp = await createRespPromise;
+  const pin = (await createResp.json()).share_pin as string;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Ardoise magique" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Ardoise d'écriture" }).click();
+    await postResp;
+
+    await page.locator("#ch-display").fill("Écris le nombre 8");
+    await page.locator("#ch-answer").fill("8");
+
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  // Add a number-pad challenge so the handwriting challenge is not last
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+
+    await page.locator("#ch-display").fill("Combien font 4 + 4 ?");
+    await page.locator("#ch-answer").fill("8");
+
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  const kidPage = await page.context().newPage();
+  await kidPage.goto(`/play/${pin}`);
+  await expect(kidPage.getByText("Écris le nombre 8")).toBeVisible();
+
+  const pad = kidPage.getByTestId("handwriting-pad");
+  await expect(pad).toBeVisible();
+  const box = (await pad.boundingBox())!;
+  await kidPage.mouse.move(box.x + 20, box.y + 20);
+  await kidPage.mouse.down();
+  await kidPage.mouse.move(box.x + 80, box.y + 40, { steps: 10 });
+  await kidPage.mouse.move(box.x + 120, box.y + 20, { steps: 10 });
+  await kidPage.mouse.up();
+
+  await expect(kidPage.getByText("J'ai lu : « 8 »")).toBeVisible({ timeout: 5000 });
+
+  await expect(kidPage.getByText("Combien font 4 + 4 ?")).toBeVisible({ timeout: 5000 });
+  await kidPage.getByRole("button", { name: "8", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
+});
+
 test("parent generates quest challenges with the magic builder", async ({ page }) => {
   const runId = Date.now();
   const email = `magic+${runId}@example.com`;
