@@ -53,3 +53,72 @@ class Quest(UUIDMixin, TimestampMixin):
 
     def __str__(self):
         return self.title
+
+
+class Challenge(UUIDMixin, TimestampMixin):
+    SUBJECT_CHOICES = (
+        ("math", "Mathématiques"),
+        ("reading", "Lecture & Écriture"),
+    )
+
+    INPUT_TYPE_CHOICES = (
+        ("handwriting_pad", "Ardoise d'écriture"),
+        ("number_pad", "Clavier numérique"),
+        ("multiple_choice", "Choix multiple"),
+    )
+
+    RECOGNITION_MODE_CHOICES = (
+        ("numeric_digit", "Chiffre"),
+        ("word_text", "Mot"),
+        ("option", "Option"),
+    )
+
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.CASCADE,
+        related_name="challenges",
+        db_column="quest_id",
+    )
+    order_index = models.PositiveIntegerField(default=0)
+    subject = models.CharField(max_length=10, choices=SUBJECT_CHOICES, default="math")
+    topic = models.CharField(max_length=100, blank=True, default="")
+    input_type = models.CharField(
+        max_length=20, choices=INPUT_TYPE_CHOICES, default="multiple_choice"
+    )
+    display_text = models.TextField(blank=True, default="")
+    spoken_text = models.TextField(blank=True, default="")
+    audio_url = models.CharField(max_length=255, blank=True, default="")
+    hint_text = models.TextField(blank=True, default="")
+    expected_answer = models.CharField(max_length=255, blank=True, default="")
+    accepted_aliases = models.JSONField(default=list, blank=True)
+    recognition_mode = models.CharField(
+        max_length=20, choices=RECOGNITION_MODE_CHOICES, default="numeric_digit"
+    )
+    points = models.PositiveIntegerField(default=15)
+
+    class Meta:
+        db_table = "challenges"
+        ordering = ["order_index"]  # noqa: RUF012
+
+    def __str__(self):
+        return f"{self.topic or self.display_text[:30]} ({self.input_type})"
+
+
+class ChallengeOption(UUIDMixin, TimestampMixin):
+    challenge = models.ForeignKey(
+        Challenge,
+        on_delete=models.CASCADE,
+        related_name="options",
+        db_column="challenge_id",
+    )
+    order_index = models.PositiveIntegerField(default=0)
+    label = models.CharField(max_length=255)
+    value = models.CharField(max_length=255)
+    icon = models.CharField(max_length=50, blank=True, default="")
+
+    class Meta:
+        db_table = "challenge_options"
+        ordering = ["order_index"]  # noqa: RUF012
+
+    def __str__(self):
+        return self.label

@@ -5,4 +5,19 @@ from . import views
 urlpatterns = [
     path("", views.QuestListCreateView.as_view(), name="quest-list-create"),
     path("<uuid:id>/", views.QuestDetailView.as_view(), name="quest-detail"),
+    path(
+        "<uuid:quest_id>/challenges/",
+        views.ChallengeListCreateView.as_view(),
+        name="challenge-list-create",
+    ),
+    path(
+        "<uuid:quest_id>/challenges/reorder/",
+        views.ChallengeReorderView.as_view(),
+        name="challenge-reorder",
+    ),
+    path(
+        "<uuid:quest_id>/challenges/<uuid:challenge_id>/",
+        views.ChallengeDetailView.as_view(),
+        name="challenge-detail",
+    ),
 ]

@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useState } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import {
+  createChallenge,
+  deleteChallenge,
+  getQuest,
+  listChallenges,
+  updateChallenge,
+} from "../../api/quests";
+import type { Challenge, ChallengeInputType } from "../../types/quests";
+import { INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
+import { useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
+import { useToast } from "../shared/useToast";
+import { extractApiError } from "../../utils/errors";
+import { ChallengeEditor } from "./ChallengeEditor";
+
+export function QuestBuilder() {
+  const { id: questId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { success, error: showError } = useToast();
+
+  const {
+    quest,
+    challenges,
+    selectedChallengeId,
+    setQuest,
+    setChallenges,
+    addChallenge: storeAddChallenge,
+    removeChallenge: storeRemoveChallenge,
+    selectChallenge,
+  } = useQuestBuilderStore();
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
+  const isEditable = quest?.status === "draft";
+
+  const loadData = useCallback(async () => {
+    if (!questId) return;
+    setIsLoading(true);
+    try {
+      setQuest(await getQuest(questId));
+      setChallenges(await listChallenges(questId));
+    } catch (err) {
+      showError(extractApiError(err).message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [questId, setQuest, setChallenges, showError]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleAddChallenge = async (type: ChallengeInputType) => {
+    if (!questId) return;
+    setIsSaving(true);
+    const optimisticId = crypto.randomUUID();
+    storeAddChallenge(type, optimisticId);
+    selectChallenge(optimisticId);
+    try {
+      const challenge = await createChallenge(questId, {
+        subject: "math",
+        topic: "",
+        input_type: type,
+        display_text: "",
+        spoken_text: "",
+        hint_text: "",
+        expected_answer: "",
+        accepted_aliases: [],
+        recognition_mode: type === "multiple_choice" ? "option" : "numeric_digit",
+        points: 15,
+        options: [],
+      });
+      setChallenges(
+        useQuestBuilderStore
+          .getState()
+          .challenges.map((c) => (c.id === optimisticId ? challenge : c))
+          .map((c, idx) => ({ ...c, order_index: idx })),
+      );
+      selectChallenge(challenge.id);
+    } catch (err) {
+      storeRemoveChallenge(optimisticId);
+      showError(extractApiError(err).message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleUpdateChallenge = async (data: Partial<Challenge>) => {
+    if (!questId || !selectedChallengeId) return;
+    useQuestBuilderStore.getState().updateChallenge(selectedChallengeId, data);
+    try {
+      await updateChallenge(questId, selectedChallengeId, data);
+    } catch (err) {
+      showError(extractApiError(err).message);
+    }
+  };
+
+  const handleDeleteChallenge = async (id: string) => {
+    if (!questId) return;
+    try {
+      await deleteChallenge(questId, id);
+      storeRemoveChallenge(id);
+      if (selectedChallengeId === id) selectChallenge(null);
+      success("Défi supprimé");
+    } catch (err) {
+      showError(extractApiError(err).message);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#FF8C7A] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!quest) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-gray-500">
+        Quête introuvable.
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-amber-50">
+      <header className="border-b border-amber-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/quests")}
+              className="rounded p-1 text-gray-400 hover:bg-amber-50 hover:text-gray-600"
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 19l-7-7m0 0l7-7m0 0l-7 7"
+                />
+              </svg>
+            </button>
+            <div>
+              <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{quest.title}</h1>
+              <p className="text-xs text-gray-500">
+                {quest.target_grade} · {quest.status === "published" ? "Publié" : "Brouillon"}
+                {isSaving && <span className="ml-2 text-[#FF8C7A]">Enregistrement…</span>}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/quests"
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Retour
+          </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
+        <div className="flex-1 space-y-4">
+          {isEditable && (
+            <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+              <p className="mb-2 text-sm font-medium text-gray-700">Ajouter un défi :</p>
+              <div className="flex flex-wrap gap-2">
+                {INPUT_TYPE_ORDER.map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => handleAddChallenge(type)}
+                    className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100"
+                  >
+                    + {INPUT_TYPE_LABELS[type]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {challenges.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-amber-200 p-12 text-center text-gray-500">
+              <p>Aucun défi pour le moment.</p>
+              <p className="mt-1 text-sm">Ajoutez un défi ci-dessus pour commencer.</p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {challenges.map((challenge) => (
+                <li
+                  key={challenge.id}
+                  className={`flex items-center justify-between rounded-2xl border bg-white p-4 shadow-sm ${
+                    challenge.id === selectedChallengeId
+                      ? "border-[#FF8C7A] ring-2 ring-[#FF8C7A]/30"
+                      : "border-amber-200"
+                  }`}
+                >
+                  <button
+                    onClick={() => selectChallenge(challenge.id)}
+                    className="flex-1 text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-gray-400">
+                        #{challenge.order_index + 1}
+                      </span>
+                      <span className="rounded-full bg-[#8ECAE6] px-2 py-0.5 text-xs font-bold text-gray-800">
+                        {INPUT_TYPE_LABELS[challenge.input_type]}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-gray-900">
+                      {challenge.display_text || "(Défi sans énoncé)"}
+                    </p>
+                  </button>
+                  {isEditable && (
+                    <button
+                      onClick={() => handleDeleteChallenge(challenge.id)}
+                      className="ml-3 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
+                    >
+                      Supprimer
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {selectedChallenge && isEditable && (
+          <div className="w-full lg:w-96 lg:shrink-0">
+            <ChallengeEditor
+              challenge={selectedChallenge}
+              onUpdate={handleUpdateChallenge}
+              onClose={() => selectChallenge(null)}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

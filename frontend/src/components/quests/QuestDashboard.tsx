@@ -210,6 +210,12 @@ export function QuestDashboard() {
                       >
                         {quest.status === "published" ? "Publié" : "Brouillon"}
                       </span>
+                      <Link
+                        to={`/quests/${quest.id}`}
+                        className="rounded-md bg-[#8ECAE6] px-2 py-1 text-xs font-semibold text-gray-800 hover:bg-[#7bb8d4]"
+                      >
+                        Modifier
+                      </Link>
                       <button
                         onClick={() => handleArchive(quest.id)}
                         className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"

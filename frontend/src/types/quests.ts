@@ -52,3 +52,64 @@ export const SUBJECT_LABELS: Record<QuestSubject, string> = {
 
 export const GRADE_ORDER: QuestGrade[] = ["CP", "CE1", "CE2", "CM1"];
 export const SUBJECT_ORDER: QuestSubject[] = ["math", "reading", "mixed"];
+
+export type ChallengeInputType = "handwriting_pad" | "number_pad" | "multiple_choice";
+export type ChallengeSubject = "math" | "reading";
+export type RecognitionMode = "numeric_digit" | "word_text" | "option";
+
+export interface ChallengeOption {
+  id?: string;
+  order_index: number;
+  label: string;
+  value: string;
+  icon: string;
+}
+
+export interface Challenge {
+  id: string;
+  quest_id: string;
+  order_index: number;
+  subject: ChallengeSubject;
+  topic: string;
+  input_type: ChallengeInputType;
+  display_text: string;
+  spoken_text: string;
+  audio_url: string;
+  hint_text: string;
+  expected_answer: string;
+  accepted_aliases: string[];
+  recognition_mode: RecognitionMode;
+  points: number;
+  options: ChallengeOption[];
+}
+
+export interface ChallengePayload {
+  subject?: ChallengeSubject;
+  topic?: string;
+  input_type?: ChallengeInputType;
+  display_text?: string;
+  spoken_text?: string;
+  hint_text?: string;
+  expected_answer?: string;
+  accepted_aliases?: string[];
+  recognition_mode?: RecognitionMode;
+  points?: number;
+  options?: ChallengeOption[];
+}
+
+export const INPUT_TYPE_LABELS: Record<ChallengeInputType, string> = {
+  handwriting_pad: "Ardoise d'écriture",
+  number_pad: "Clavier numérique",
+  multiple_choice: "Choix multiple",
+};
+
+export const INPUT_TYPE_ORDER: ChallengeInputType[] = [
+  "multiple_choice",
+  "number_pad",
+  "handwriting_pad",
+];
+
+export const CHALLENGE_SUBJECT_LABELS: Record<ChallengeSubject, string> = {
+  math: "Mathématiques",
+  reading: "Lecture & Écriture",
+};

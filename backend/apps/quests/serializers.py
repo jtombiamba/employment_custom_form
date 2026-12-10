@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Quest
+from .models import Challenge, ChallengeOption, Quest
 
 
 class QuestSerializer(serializers.ModelSerializer):
@@ -75,3 +75,90 @@ class QuestUpdateSerializer(serializers.ModelSerializer):
             "settings",
             "is_archived",
         )
+
+
+class ChallengeOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChallengeOption
+        fields = ("id", "order_index", "label", "value", "icon")
+        read_only_fields = ("id",)
+
+
+class ChallengeOptionWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChallengeOption
+        fields = ("order_index", "label", "value", "icon")
+
+
+class ChallengeSerializer(serializers.ModelSerializer):
+    options = ChallengeOptionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Challenge
+        fields = (
+            "id",
+            "quest_id",
+            "order_index",
+            "subject",
+            "topic",
+            "input_type",
+            "display_text",
+            "spoken_text",
+            "audio_url",
+            "hint_text",
+            "expected_answer",
+            "accepted_aliases",
+            "recognition_mode",
+            "points",
+            "options",
+        )
+        read_only_fields = ("id", "quest_id", "audio_url")
+
+
+class ChallengeWriteSerializer(serializers.ModelSerializer):
+    options = ChallengeOptionWriteSerializer(many=True, required=False)
+
+    class Meta:
+        model = Challenge
+        fields = (
+            "id",
+            "quest_id",
+            "order_index",
+            "subject",
+            "topic",
+            "input_type",
+            "display_text",
+            "spoken_text",
+            "audio_url",
+            "hint_text",
+            "expected_answer",
+            "accepted_aliases",
+            "recognition_mode",
+            "points",
+            "options",
+        )
+        read_only_fields = ("id", "quest_id")
+
+    def create(self, validated_data):
+        options_data = validated_data.pop("options", [])
+        challenge = Challenge.objects.create(**validated_data)
+        for option_data in options_data:
+            ChallengeOption.objects.create(challenge=challenge, **option_data)
+        return challenge
+
+    def update(self, instance, validated_data):
+        options_data = validated_data.pop("options", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        if options_data is not None:
+            instance.options.all().delete()
+            for option_data in options_data:
+                ChallengeOption.objects.create(challenge=instance, **option_data)
+
+        return instance
+
+
+class ChallengeReorderSerializer(serializers.Serializer):
+    challenge_ids = serializers.ListField(child=serializers.UUIDField())

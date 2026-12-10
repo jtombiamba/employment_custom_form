@@ -1,5 +1,5 @@
 import api from "./client";
-import type { Quest, QuestCreatePayload } from "../types/quests";
+import type { Challenge, ChallengePayload, Quest, QuestCreatePayload } from "../types/quests";
 
 export interface QuestUpdatePayload {
   title?: string;
@@ -33,4 +33,39 @@ export async function updateQuest(id: string, payload: QuestUpdatePayload): Prom
 
 export async function archiveQuest(id: string): Promise<void> {
   await api.delete(`/quests/${id}/`);
+}
+
+export async function listChallenges(questId: string): Promise<Challenge[]> {
+  const { data } = await api.get<Challenge[]>(`/quests/${questId}/challenges/`);
+  return data;
+}
+
+export async function createChallenge(
+  questId: string,
+  payload: ChallengePayload,
+): Promise<Challenge> {
+  const { data } = await api.post<Challenge>(`/quests/${questId}/challenges/`, payload);
+  return data;
+}
+
+export async function updateChallenge(
+  questId: string,
+  challengeId: string,
+  payload: ChallengePayload,
+): Promise<Challenge> {
+  const { data } = await api.patch<Challenge>(
+    `/quests/${questId}/challenges/${challengeId}/`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteChallenge(questId: string, challengeId: string): Promise<void> {
+  await api.delete(`/quests/${questId}/challenges/${challengeId}/`);
+}
+
+export async function reorderChallenges(questId: string, challengeIds: string[]): Promise<void> {
+  await api.post(`/quests/${questId}/challenges/reorder/`, {
+    challenge_ids: challengeIds,
+  });
 }
