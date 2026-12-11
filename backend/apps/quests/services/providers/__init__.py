@@ -1,0 +1,45 @@
+"""Provider registry and dependency injection for AI capabilities.
+
+Each capability (``text``, ``vision``, ``tts``) can be pointed at a different
+provider via the ``AI_*_PROVIDER`` settings, falling back to the legacy
+``AI_PROVIDER`` switch. ``AI_MOCK=True`` forces every capability to ``mock``.
+"""
+
+from django.conf import settings
+
+from .gemini import GeminiTextProvider, GeminiVisionProvider
+from .mock import MockTextProvider, MockTTSProvider, MockVisionProvider
+from .qwen import QwenTextProvider, QwenTTSProvider, QwenVisionProvider
+
+_REGISTRY = {
+    ("text", "mock"): MockTextProvider,
+    ("text", "qwen"): QwenTextProvider,
+    ("text", "gemini"): GeminiTextProvider,
+    ("vision", "mock"): MockVisionProvider,
+    ("vision", "qwen"): QwenVisionProvider,
+    ("vision", "gemini"): GeminiVisionProvider,
+    ("tts", "mock"): MockTTSProvider,
+    ("tts", "qwen"): QwenTTSProvider,
+}
+
+
+def provider_name(capability):
+    """Resolve the configured provider name for ``capability``."""
+    env_key = f"AI_{capability.upper()}_PROVIDER"
+    legacy = getattr(settings, "AI_PROVIDER", "mock")
+    name = getattr(settings, env_key, "") or legacy or "mock"
+    if getattr(settings, "AI_MOCK", True):
+        return "mock"
+    return name
+
+
+def get_provider(capability):
+    """Return an instance of the configured provider for ``capability``.
+
+    ``capability`` is one of ``"text"``, ``"vision"``, ``"tts"``.
+    """
+    name = provider_name(capability)
+    provider_cls = _REGISTRY.get((capability, name))
+    if provider_cls is None:
+        raise ValueError(f"Fournisseur d'IA inconnu pour {capability}: {name}")
+    return provider_cls()

@@ -231,9 +231,13 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@customform.com")
 
-# AI providers (Qwen / DashScope)
+# AI providers (Qwen / DashScope and Google Gemini)
 AI_PROVIDER = os.getenv("AI_PROVIDER", "mock")
 AI_MOCK = os.getenv("AI_MOCK", "True") == "True"
+AI_TEXT_PROVIDER = os.getenv("AI_TEXT_PROVIDER", "")
+AI_VISION_PROVIDER = os.getenv("AI_VISION_PROVIDER", "")
+AI_TTS_PROVIDER = os.getenv("AI_TTS_PROVIDER", "")
+
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv(
     "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -241,6 +245,13 @@ QWEN_BASE_URL = os.getenv(
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-plus")
 QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
 QWEN_TTS_MODEL = os.getenv("QWEN_TTS_MODEL", "cosyvoice-v2")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_BASE_URL = os.getenv(
+    "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
+)
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+GEMINI_VL_MODEL = os.getenv("GEMINI_VL_MODEL", "gemini-2.5-flash-lite")
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
