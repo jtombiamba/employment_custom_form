@@ -5,11 +5,12 @@ import json
 import logging
 import time
 
+import httpx
 import openai
 from django.conf import settings
 from openai._legacy_response import HttpxBinaryResponseContent
 
-from ._clients import qwen_client
+from ._clients import qwen_client, qwen_tts_client
 from .base import HandwritingRecognitionError, QuestGenerationError, TTSSynthesisError
 
 logger = logging.getLogger(__name__)
@@ -129,22 +130,36 @@ class QwenVisionProvider:
         }
 
 
+def _download_audio(url):
+    """Fetch a signed audio URL and return its bytes."""
+    response = httpx.get(url, follow_redirects=True)
+    response.raise_for_status()
+    return response.content
+
+
 class QwenTTSProvider:
-    def __init__(self, client=None):
-        self._client = client or qwen_client()
+    def __init__(self, client=None, downloader=None):
+        self._client = client or qwen_tts_client()
+        self._downloader = downloader or _download_audio
 
     def synthesize(self, text):
         start = time.monotonic()
         try:
             response = self._client.post(
-                "/audio/speech",
+                "/services/aigc/multimodal-generation/generation",
                 body={
                     "model": settings.QWEN_TTS_MODEL,
-                    "input": {"text": text},
-                    "parameters": {"language": "fr-FR", "speaking_rate": 0.92},
+                    "input": {
+                        "text": text,
+                        "voice": settings.QWEN_TTS_VOICE,
+                        "language_type": settings.QWEN_TTS_LANGUAGE,
+                    },
                 },
                 cast_to=HttpxBinaryResponseContent,
             )
+            data = response.json()
+            audio_url = data["output"]["audio"]["url"]
+            audio = self._downloader(audio_url)
         except openai.OpenAIError as exc:
             _log_api_error("qwen", "tts", exc)
             raise TTSSynthesisError(
@@ -157,8 +172,9 @@ class QwenTTSProvider:
             raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
         duration_ms = (time.monotonic() - start) * 1000
         logger.info(
-            "AI tts call model=%s provider=qwen duration_ms=%.0f",
+            "AI tts call model=%s provider=qwen duration_ms=%.0f audio_bytes=%s",
             settings.QWEN_TTS_MODEL,
             duration_ms,
+            len(audio),
         )
-        return response.content
+        return audio

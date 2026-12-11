@@ -1,5 +1,6 @@
 import json
 
+import openai
 import pytest
 from django.test import override_settings
 
@@ -57,8 +58,12 @@ class FakeChatResponse:
 
 
 class FakePostResponse:
-    def __init__(self, content):
+    def __init__(self, json_body=None, content=b""):
+        self._json = json_body
         self.content = content
+
+    def json(self):
+        return self._json
 
 
 class FakeCompletions:
@@ -76,16 +81,16 @@ class FakeChat:
 
 
 class FakeOpenAI:
-    def __init__(self, chat_content=None, post_content=b""):
+    def __init__(self, chat_content=None, post_json=None):
         self.chat_response = FakeChatResponse(chat_content)
         self.chat = FakeChat(self)
         self.chat_kwargs = None
         self.post_calls = []
-        self._post_content = post_content
+        self._post_json = post_json
 
     def post(self, path, body=None, cast_to=None):
         self.post_calls.append({"path": path, "body": body, "cast_to": cast_to})
-        return FakePostResponse(self._post_content)
+        return FakePostResponse(json_body=self._post_json)
 
 
 @override_settings(
@@ -145,21 +150,38 @@ def test_qwen_vision_request_shape():
     assert client.chat_kwargs["model"] == "qwen-vl-max"
 
 
-@override_settings(AI_MOCK=False, QWEN_TTS_MODEL="cosyvoice-v2")
+@override_settings(
+    AI_MOCK=False,
+    QWEN_TTS_MODEL="qwen3-tts-flash",
+    QWEN_TTS_VOICE="Cherry",
+    QWEN_TTS_LANGUAGE="French",
+)
 def test_qwen_tts_request_shape():
-    client = FakeOpenAI(post_content=b"fake-mp3")
-    result = QwenTTSProvider(client=client).synthesize("Bonjour")
-    assert result == b"fake-mp3"
+    client = FakeOpenAI(
+        post_json={"output": {"audio": {"url": "http://fake/audio.wav"}}}
+    )
+    downloaded = []
+
+    def downloader(url):
+        downloaded.append(url)
+        return b"fake-wav"
+
+    result = QwenTTSProvider(client=client, downloader=downloader).synthesize("Bonjour")
+    assert result == b"fake-wav"
 
     call = client.post_calls[0]
-    assert call["path"] == "/audio/speech"
-    assert call["body"]["model"] == "cosyvoice-v2"
-    assert call["body"]["input"] == {"text": "Bonjour"}
-    assert call["body"]["parameters"]["language"] == "fr-FR"
+    assert call["path"] == "/services/aigc/multimodal-generation/generation"
+    assert call["body"]["model"] == "qwen3-tts-flash"
+    assert call["body"]["input"] == {
+        "text": "Bonjour",
+        "voice": "Cherry",
+        "language_type": "French",
+    }
     assert call["cast_to"] is not None
+    assert downloaded == ["http://fake/audio.wav"]
 
 
-@override_settings(AI_MOCK=False, QWEN_TTS_MODEL="cosyvoice-v2")
+@override_settings(AI_MOCK=False)
 def test_qwen_tts_wraps_unexpected_error():
     class RaisingClient:
         def post(self, *args, **kwargs):
@@ -168,5 +190,33 @@ def test_qwen_tts_wraps_unexpected_error():
             )
 
     provider = QwenTTSProvider(client=RaisingClient())
+    with pytest.raises(TTSSynthesisError):
+        provider.synthesize("Bonjour")
+
+
+@override_settings(AI_MOCK=False)
+def test_qwen_tts_wraps_http_error():
+    class ErrorClient:
+        def post(self, *args, **kwargs):
+            error = openai.OpenAIError("Error code: 404")
+            error.status_code = 404
+            raise error
+
+    provider = QwenTTSProvider(client=ErrorClient())
+    with pytest.raises(TTSSynthesisError) as exc_info:
+        provider.synthesize("Bonjour")
+    assert exc_info.value.status_code == 404
+
+
+@override_settings(AI_MOCK=False)
+def test_qwen_tts_wraps_download_error():
+    client = FakeOpenAI(
+        post_json={"output": {"audio": {"url": "http://fake/audio.wav"}}}
+    )
+
+    def downloader(url):
+        raise RuntimeError("download failed")
+
+    provider = QwenTTSProvider(client=client, downloader=downloader)
     with pytest.raises(TTSSynthesisError):
         provider.synthesize("Bonjour")
