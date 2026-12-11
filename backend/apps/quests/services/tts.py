@@ -5,6 +5,7 @@ import time
 
 from .providers import get_provider, provider_name
 from .providers.base import TTSSynthesisError
+from .transcoding import wav_to_mp3
 
 __all__ = ["TTSSynthesisError", "synthesize", "tts_available"]
 
@@ -29,6 +30,7 @@ def synthesize(text):
     start = time.monotonic()
     try:
         audio = get_provider("tts").synthesize(text)
+        audio = wav_to_mp3(audio)
     except TTSSynthesisError:
         logger.exception(
             "AI tts request failed provider=%s text_length=%s",
