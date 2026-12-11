@@ -1,7 +1,8 @@
 """Provider-agnostic text-to-speech (narration).
 
 Supports:
-- ``mock``: deterministic offline synthesis (default in dev/tests).
+- ``mock``: no real TTS provider configured. The frontend falls back to browser
+  ``speechSynthesis`` so questions are still read aloud in dev/tests.
 - ``qwen``: Alibaba Cloud DashScope CosyVoice (French supported).
 """
 
@@ -11,12 +12,7 @@ from django.conf import settings
 
 
 class TTSSynthesisError(Exception):
-    """Raised when TTS synthesis fails."""
-
-
-def _mock_synthesize(text):
-    # Deterministic pseudo-MP3 payload so storage round-trips can be tested.
-    return b"\x00\x00\x00\x00" + text.encode("utf-8")
+    """Raised when TTS synthesis fails or is unavailable."""
 
 
 def _qwen_synthesize(text):
@@ -47,10 +43,16 @@ def _qwen_synthesize(text):
     return response.data
 
 
-def synthesize(text):
+def tts_available():
+    """Return True when a real TTS provider is configured (not mock)."""
     provider = getattr(settings, "AI_PROVIDER", "mock")
-    if provider == "mock" or getattr(settings, "AI_MOCK", True):
-        return _mock_synthesize(text)
+    return provider != "mock" and not getattr(settings, "AI_MOCK", True)
+
+
+def synthesize(text):
+    if not tts_available():
+        raise TTSSynthesisError("TTS indisponible (mode mock)")
+    provider = getattr(settings, "AI_PROVIDER", "mock")
     if provider == "qwen":
         return _qwen_synthesize(text)
     raise TTSSynthesisError(f"Fournisseur d'IA inconnu : {provider}")

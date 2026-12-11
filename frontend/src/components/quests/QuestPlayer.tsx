@@ -87,8 +87,9 @@ export function QuestPlayer() {
   const audioSrc = challenge?.audio_url ? resolveMediaUrl(challenge.audio_url) : null;
 
   const playNarration = useCallback(() => {
-    if (audioSrc && audioRef.current) {
-      void audioRef.current.play();
+    const audio = audioRef.current;
+    if (audioSrc && audio) {
+      audio.play().catch(() => speak(spokenText));
     } else {
       speak(spokenText);
     }
@@ -206,7 +207,14 @@ export function QuestPlayer() {
         background: "radial-gradient(circle at 30% 30%, #FFD166 0%, #FF8C7A 55%, #8ECAE6 100%)",
       }}
     >
-      {audioSrc && <audio ref={audioRef} src={audioSrc} data-testid="narration-audio" />}
+      {audioSrc && (
+        <audio
+          ref={audioRef}
+          src={audioSrc}
+          data-testid="narration-audio"
+          onError={() => speak(spokenText)}
+        />
+      )}
       <div className="mx-auto max-w-5xl px-4 py-6">
         <HUD
           statuses={statuses}

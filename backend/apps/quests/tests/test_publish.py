@@ -34,14 +34,28 @@ class TestPublishQuest:
         assert quest.published_at is not None
         assert len(quest.share_pin) == 6
 
-    def test_publish_generates_audio(self, auth_client, quest_with_challenge):
+    def test_publish_skips_audio_without_tts(self, auth_client, quest_with_challenge):
         quest = quest_with_challenge
         resp = auth_client.post(f"/api/quests/{quest.id}/publish/")
         assert resp.status_code == 200
 
         challenge = quest.challenges.first()
         challenge.refresh_from_db()
-        assert challenge.audio_url
+        assert challenge.audio_url == ""
+
+    def test_publish_generates_audio_when_tts_available(
+        self, auth_client, quest_with_challenge, monkeypatch
+    ):
+        from apps.quests import tasks
+
+        monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
+
+        quest = quest_with_challenge
+        resp = auth_client.post(f"/api/quests/{quest.id}/publish/")
+        assert resp.status_code == 200
+
+        challenge = quest.challenges.first()
+        challenge.refresh_from_db()
         assert challenge.audio_url.startswith("/media/tts/")
 
         # Audio file was written to the (file-system) test storage
