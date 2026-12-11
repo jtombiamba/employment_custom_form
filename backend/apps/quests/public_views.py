@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Attempt, Challenge, Playthrough, Quest
+from .models import Attempt, Challenge, Playthrough, QuestVersion
 from .services.grading import grade_answer
 from .services.recognize import HandwritingRecognitionError, recognize
 
@@ -25,8 +25,9 @@ class PublicQuestView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request, pin):
-        quest = self._get_quest(pin)
-        challenges = quest.challenges.all().prefetch_related("options")
+        version = self._get_version(pin)
+        quest = version.quest
+        challenges = version.challenges.all().prefetch_related("options")
         return Response(
             {
                 "quest_id": str(quest.id),
@@ -63,10 +64,14 @@ class PublicQuestView(APIView):
         )
 
     @staticmethod
-    def _get_quest(pin):
+    def _get_version(pin):
         try:
-            return Quest.objects.get(share_pin=pin, is_archived=False)
-        except Quest.DoesNotExist:
+            return QuestVersion.objects.select_related("quest").get(
+                share_pin=pin,
+                status="published",
+                quest__is_archived=False,
+            )
+        except QuestVersion.DoesNotExist:
             raise NotFound("Quête introuvable.")
 
 
@@ -74,11 +79,12 @@ class PublicPlaythroughCreateView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request, pin):
-        quest = PublicQuestView._get_quest(pin)
+        version = PublicQuestView._get_version(pin)
         serializer = PlaythroughCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         playthrough = Playthrough.objects.create(
-            quest=quest,
+            quest=version.quest,
+            quest_version=version,
             child_name=serializer.validated_data.get("child_name", ""),
         )
         return Response({"playthrough_id": str(playthrough.id)})
@@ -94,7 +100,7 @@ class PublicAttemptSubmitView(APIView):
 
         challenge = Challenge.objects.filter(
             id=serializer.validated_data["challenge_id"],
-            quest=playthrough.quest,
+            quest_version=playthrough.quest_version,
         ).first()
         if challenge is None:
             raise NotFound("Défi introuvable.")
@@ -156,9 +162,9 @@ class PublicAttemptSubmitView(APIView):
     @staticmethod
     def _get_playthrough(playthrough_id):
         try:
-            playthrough = Playthrough.objects.select_related("quest").get(
-                id=playthrough_id
-            )
+            playthrough = Playthrough.objects.select_related(
+                "quest", "quest_version"
+            ).get(id=playthrough_id)
         except Playthrough.DoesNotExist:
             raise NotFound("Partie introuvable.")
         if playthrough.status == "completed":
@@ -175,7 +181,8 @@ class PublicPlaythroughCompleteView(APIView):
         playthrough.completed_at = timezone.now()
         playthrough.save(update_fields=["status", "completed_at"])
 
-        total_points = sum(c.points for c in playthrough.quest.challenges.all())
+        version = playthrough.quest_version or playthrough.quest.versions.first()
+        total_points = sum(c.points for c in version.challenges.all())
         return Response(
             {
                 "score": playthrough.score,

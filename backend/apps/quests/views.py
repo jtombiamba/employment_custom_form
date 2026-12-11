@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -6,8 +6,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Attempt, Challenge, Quest
-from .permissions import IsDraftQuest, IsQuestOwner
+from .models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
+from .permissions import IsDraftVersion, IsQuestOwner
 from .serializers import (
     ChallengeReorderSerializer,
     ChallengeSerializer,
@@ -16,6 +16,7 @@ from .serializers import (
     QuestGenerateSerializer,
     QuestSerializer,
     QuestUpdateSerializer,
+    QuestVersionSerializer,
 )
 from .services.ai import generate_challenges
 
@@ -59,9 +60,16 @@ class QuestReportView(APIView):
     def get(self, request, id):
         quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
 
-        challenges = list(quest.challenges.all())
+        published = (
+            quest.versions.filter(status="published")
+            .order_by("-version_number")
+            .first()
+        )
+        challenges = list(published.challenges.all()) if published else []
         attempts = list(
-            Attempt.objects.filter(challenge__quest=quest).select_related("challenge")
+            Attempt.objects.filter(
+                challenge__quest_version__quest=quest
+            ).select_related("challenge")
         )
         playthroughs = list(quest.playthroughs.all())
 
@@ -132,27 +140,118 @@ class QuestReportView(APIView):
         )
 
 
-class QuestPublishView(APIView):
-    """Publish a quest: generate a PIN and synthesize narration audio."""
+class QuestVersionListView(generics.ListAPIView):
+    permission_classes = (IsAuthenticated, IsQuestOwner)
+    serializer_class = QuestVersionSerializer
+
+    def get_queryset(self):
+        return QuestVersion.objects.filter(
+            quest_id=self.kwargs["quest_id"],
+            quest__owner_id=self.request.user.id,
+        )
+
+
+class QuestVersionCreateView(APIView):
+    """Create a new draft version by copying the latest published version."""
 
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def post(self, request, id):
-        quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
+    def post(self, request, quest_id):
+        quest = generics.get_object_or_404(Quest, id=quest_id, owner_id=request.user.id)
 
-        quest.status = "published"
-        quest.published_at = timezone.now()
-        quest.save(update_fields=["status", "published_at"])
+        source = (
+            quest.versions.filter(status="published")
+            .order_by("-version_number")
+            .first()
+            or quest.versions.order_by("-version_number").first()
+        )
+
+        with transaction.atomic():
+            version = QuestVersion.objects.create(quest=quest)
+            if source:
+                for challenge in source.challenges.all().prefetch_related("options"):
+                    copy = Challenge.objects.create(
+                        quest_version=version,
+                        order_index=challenge.order_index,
+                        subject=challenge.subject,
+                        topic=challenge.topic,
+                        input_type=challenge.input_type,
+                        display_text=challenge.display_text,
+                        spoken_text=challenge.spoken_text,
+                        audio_url="",
+                        hint_text=challenge.hint_text,
+                        expected_answer=challenge.expected_answer,
+                        accepted_aliases=list(challenge.accepted_aliases),
+                        recognition_mode=challenge.recognition_mode,
+                        points=challenge.points,
+                    )
+                    for option in challenge.options.all():
+                        ChallengeOption.objects.create(
+                            challenge=copy,
+                            order_index=option.order_index,
+                            label=option.label,
+                            value=option.value,
+                            icon=option.icon,
+                        )
+
+        return Response(
+            QuestVersionSerializer(version).data, status=status.HTTP_201_CREATED
+        )
+
+
+class QuestVersionDetailView(generics.RetrieveAPIView):
+    permission_classes = (IsAuthenticated, IsQuestOwner)
+    serializer_class = QuestVersionSerializer
+    lookup_field = "id"
+    lookup_url_kwarg = "version_id"
+
+    def get_queryset(self):
+        return QuestVersion.objects.filter(
+            quest_id=self.kwargs["quest_id"],
+            quest__owner_id=self.request.user.id,
+        )
+
+
+class QuestVersionPublishView(APIView):
+    """Publish a draft version, retiring the previously published one."""
+
+    permission_classes = (IsAuthenticated, IsQuestOwner)
+
+    def post(self, request, quest_id, version_id):
+        version = generics.get_object_or_404(
+            QuestVersion,
+            id=version_id,
+            quest_id=quest_id,
+            quest__owner_id=request.user.id,
+        )
+
+        if version.status != "draft":
+            raise PermissionDenied("Seule une version en brouillon peut être publiée.")
+
+        with transaction.atomic():
+            QuestVersion.objects.filter(quest_id=quest_id, status="published").update(
+                status="archived"
+            )
+
+            version.status = "published"
+            version.published_at = timezone.now()
+            version.share_pin = QuestVersion._generate_unique_pin()
+            version.save(update_fields=["status", "published_at", "share_pin"])
+
+            quest = version.quest
+            quest.status = "published"
+            quest.published_at = version.published_at
+            quest.save(update_fields=["status", "published_at"])
 
         from .tasks import generate_quest_audio
 
-        generate_quest_audio.delay(str(quest.id))
+        generate_quest_audio.delay(str(version.id))
 
-        return Response(QuestSerializer(quest).data, status=status.HTTP_200_OK)
+        return Response(QuestVersionSerializer(version).data, status=status.HTTP_200_OK)
 
 
 class ChallengeListCreateView(generics.ListCreateAPIView):
-    permission_classes = (IsAuthenticated, IsDraftQuest)
+    permission_classes = (IsAuthenticated, IsQuestOwner, IsDraftVersion)
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -161,26 +260,30 @@ class ChallengeListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         return Challenge.objects.filter(
-            quest_id=self.kwargs["quest_id"],
-            quest__owner_id=self.request.user.id,
+            quest_version_id=self.kwargs["version_id"],
+            quest_version__quest_id=self.kwargs["quest_id"],
+            quest_version__quest__owner_id=self.request.user.id,
         ).prefetch_related("options")
 
     def perform_create(self, serializer):
-        quest = generics.get_object_or_404(
-            Quest, id=self.kwargs["quest_id"], owner_id=self.request.user.id
+        version = generics.get_object_or_404(
+            QuestVersion,
+            id=self.kwargs["version_id"],
+            quest_id=self.kwargs["quest_id"],
+            quest__owner_id=self.request.user.id,
         )
-        if quest.status != "draft":
+        if version.status != "draft":
             raise PermissionDenied(
-                "Seules les quêtes en brouillon peuvent être modifiées."
+                "Seules les versions en brouillon peuvent être modifiées."
             )
-        max_order = Challenge.objects.filter(quest=quest).aggregate(
+        max_order = Challenge.objects.filter(quest_version=version).aggregate(
             max_order=models.Max("order_index")
         )["max_order"]
-        serializer.save(quest=quest, order_index=(max_order or 0) + 1)
+        serializer.save(quest_version=version, order_index=(max_order or 0) + 1)
 
 
 class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = (IsAuthenticated, IsQuestOwner, IsDraftQuest)
+    permission_classes = (IsAuthenticated, IsQuestOwner, IsDraftVersion)
     lookup_field = "id"
     lookup_url_kwarg = "challenge_id"
 
@@ -191,28 +294,34 @@ class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         return Challenge.objects.filter(
-            quest_id=self.kwargs["quest_id"],
-            quest__owner_id=self.request.user.id,
+            quest_version_id=self.kwargs["version_id"],
+            quest_version__quest_id=self.kwargs["quest_id"],
+            quest_version__quest__owner_id=self.request.user.id,
         ).prefetch_related("options")
 
 
 class ChallengeReorderView(APIView):
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def post(self, request, quest_id):
-        quest = generics.get_object_or_404(Quest, id=quest_id, owner_id=request.user.id)
-        if quest.status != "draft":
+    def post(self, request, quest_id, version_id):
+        version = generics.get_object_or_404(
+            QuestVersion,
+            id=version_id,
+            quest_id=quest_id,
+            quest__owner_id=request.user.id,
+        )
+        if version.status != "draft":
             raise PermissionDenied(
-                "Seules les quêtes en brouillon peuvent être modifiées."
+                "Seules les versions en brouillon peuvent être modifiées."
             )
         serializer = ChallengeReorderSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         challenge_ids = serializer.validated_data["challenge_ids"]
         challenges = list(
-            Challenge.objects.filter(quest=quest, id__in=challenge_ids).values_list(
-                "id", flat=True
-            )
+            Challenge.objects.filter(
+                quest_version=version, id__in=challenge_ids
+            ).values_list("id", flat=True)
         )
         if set(challenges) != set(challenge_ids):
             raise ValidationError("Certains défis sont invalides ou manquants.")

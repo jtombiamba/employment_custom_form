@@ -1,6 +1,6 @@
 from rest_framework import permissions
 
-from .models import Challenge, ChallengeOption, Quest
+from .models import Challenge, ChallengeOption, Quest, QuestVersion
 
 
 class IsQuestOwner(permissions.BasePermission):
@@ -9,26 +9,28 @@ class IsQuestOwner(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         if isinstance(obj, Quest):
             return obj.owner_id == request.user.id
-        if isinstance(obj, Challenge):
+        if isinstance(obj, QuestVersion):
             return obj.quest.owner_id == request.user.id
+        if isinstance(obj, Challenge):
+            return obj.quest_version.quest.owner_id == request.user.id
         if isinstance(obj, ChallengeOption):
-            return obj.challenge.quest.owner_id == request.user.id
+            return obj.challenge.quest_version.quest.owner_id == request.user.id
         return False
 
 
-class IsDraftQuest(permissions.BasePermission):
-    """Only allow modifications when the quest is still a draft."""
+class IsDraftVersion(permissions.BasePermission):
+    """Only allow modifications while the version is still a draft."""
 
     def has_object_permission(self, request, view, obj):
-        quest = None
-        if isinstance(obj, Quest):
-            quest = obj
+        version = None
+        if isinstance(obj, QuestVersion):
+            version = obj
         elif isinstance(obj, Challenge):
-            quest = obj.quest
-        if quest is None:
+            version = obj.quest_version
+        if version is None:
             return False
-        if quest.owner_id != request.user.id:
+        if version.quest.owner_id != request.user.id:
             return False
         if request.method in permissions.SAFE_METHODS:
             return True
-        return quest.status == "draft"
+        return version.status == "draft"

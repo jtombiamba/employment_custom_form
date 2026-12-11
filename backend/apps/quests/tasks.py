@@ -23,7 +23,7 @@ def generate_challenge_audio(challenge_id):
     except TTSSynthesisError:
         return f"Skipped audio for challenge {challenge_id} (TTS unavailable)"
 
-    key = f"tts/{challenge.quest_id}/{challenge_id}.mp3"
+    key = f"tts/{challenge.quest_version_id}/{challenge_id}.mp3"
     store_audio(key, audio)
 
     challenge.audio_url = audio_url(key)
@@ -32,9 +32,9 @@ def generate_challenge_audio(challenge_id):
 
 
 @shared_task
-def generate_quest_audio(quest_id):
-    """Synthesize narration for every challenge in a quest."""
-    challenges = Challenge.objects.filter(quest_id=quest_id)
+def generate_quest_audio(version_id):
+    """Synthesize narration for every challenge in a quest version."""
+    challenges = Challenge.objects.filter(quest_version_id=version_id)
     for challenge in challenges:
         generate_challenge_audio(challenge.id)
     return f"Generated audio for {challenges.count()} challenges"

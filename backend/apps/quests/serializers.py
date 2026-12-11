@@ -1,80 +1,6 @@
 from rest_framework import serializers
 
-from .models import Challenge, ChallengeOption, Quest
-
-
-class QuestSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Quest
-        fields = (
-            "id",
-            "owner_id",
-            "title",
-            "description",
-            "target_grade",
-            "subject",
-            "theme",
-            "settings",
-            "status",
-            "share_pin",
-            "published_at",
-            "is_archived",
-            "created_at",
-            "updated_at",
-        )
-        read_only_fields = (
-            "id",
-            "created_at",
-            "updated_at",
-            "share_pin",
-            "published_at",
-        )
-
-
-class QuestCreateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Quest
-        fields = (
-            "id",
-            "owner_id",
-            "title",
-            "description",
-            "target_grade",
-            "subject",
-            "theme",
-            "settings",
-            "status",
-            "share_pin",
-            "published_at",
-            "is_archived",
-            "created_at",
-            "updated_at",
-        )
-        read_only_fields = (
-            "id",
-            "created_at",
-            "updated_at",
-            "share_pin",
-            "published_at",
-        )
-
-    def create(self, validated_data):
-        validated_data["owner_id"] = self.context["request"].user.id
-        return super().create(validated_data)
-
-
-class QuestUpdateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Quest
-        fields = (
-            "title",
-            "description",
-            "target_grade",
-            "subject",
-            "theme",
-            "settings",
-            "is_archived",
-        )
+from .models import Challenge, ChallengeOption, Quest, QuestVersion
 
 
 class ChallengeOptionSerializer(serializers.ModelSerializer):
@@ -97,7 +23,7 @@ class ChallengeSerializer(serializers.ModelSerializer):
         model = Challenge
         fields = (
             "id",
-            "quest_id",
+            "quest_version_id",
             "order_index",
             "subject",
             "topic",
@@ -112,7 +38,7 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "points",
             "options",
         )
-        read_only_fields = ("id", "quest_id", "audio_url")
+        read_only_fields = ("id", "quest_version_id", "audio_url")
 
 
 class ChallengeWriteSerializer(serializers.ModelSerializer):
@@ -122,7 +48,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
         model = Challenge
         fields = (
             "id",
-            "quest_id",
+            "quest_version_id",
             "order_index",
             "subject",
             "topic",
@@ -137,7 +63,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             "points",
             "options",
         )
-        read_only_fields = ("id", "quest_id")
+        read_only_fields = ("id", "quest_version_id")
 
     def create(self, validated_data):
         options_data = validated_data.pop("options", [])
@@ -158,6 +84,124 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
                 ChallengeOption.objects.create(challenge=instance, **option_data)
 
         return instance
+
+
+class QuestVersionSerializer(serializers.ModelSerializer):
+    challenges = ChallengeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = QuestVersion
+        fields = (
+            "id",
+            "quest_id",
+            "version_number",
+            "status",
+            "published_at",
+            "share_pin",
+            "created_at",
+            "updated_at",
+            "challenges",
+        )
+        read_only_fields = (
+            "id",
+            "quest_id",
+            "share_pin",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+
+
+class QuestVersionCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuestVersion
+        fields = ("id",)
+
+
+class QuestSerializer(serializers.ModelSerializer):
+    versions_count = serializers.SerializerMethodField()
+    latest_version = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Quest
+        fields = (
+            "id",
+            "owner_id",
+            "title",
+            "description",
+            "target_grade",
+            "subject",
+            "theme",
+            "settings",
+            "status",
+            "published_at",
+            "is_archived",
+            "created_at",
+            "updated_at",
+            "versions_count",
+            "latest_version",
+        )
+        read_only_fields = (
+            "id",
+            "created_at",
+            "updated_at",
+            "published_at",
+        )
+
+    def get_versions_count(self, obj):
+        return obj.versions.count()
+
+    def get_latest_version(self, obj):
+        latest = obj.versions.first()
+        if latest:
+            return QuestVersionSerializer(latest).data
+        return None
+
+
+class QuestCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Quest
+        fields = (
+            "id",
+            "owner_id",
+            "title",
+            "description",
+            "target_grade",
+            "subject",
+            "theme",
+            "settings",
+            "status",
+            "published_at",
+            "is_archived",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "created_at",
+            "updated_at",
+            "published_at",
+        )
+
+    def create(self, validated_data):
+        validated_data["owner_id"] = self.context["request"].user.id
+        quest = super().create(validated_data)
+        QuestVersion.objects.create(quest=quest)
+        return quest
+
+
+class QuestUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Quest
+        fields = (
+            "title",
+            "description",
+            "target_grade",
+            "subject",
+            "theme",
+            "settings",
+            "is_archived",
+        )
 
 
 class ChallengeReorderSerializer(serializers.Serializer):
