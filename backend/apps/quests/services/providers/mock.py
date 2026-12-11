@@ -1,6 +1,10 @@
 """Deterministic offline providers (default in dev/tests)."""
 
+import logging
+
 from .base import TTSSynthesisError
+
+logger = logging.getLogger(__name__)
 
 MATH_TEMPLATES = [
     {
@@ -102,6 +106,7 @@ def _challenge_from_template(template, subject, order_index):
 
 class MockTextProvider:
     def generate_challenges(self, *, grade, subject, topic, count):
+        logger.info("AI text call provider=mock (no external call)")
         subjects = {
             "math": ["math"],
             "reading": ["reading"],
@@ -122,6 +127,7 @@ class MockTextProvider:
 
 class MockVisionProvider:
     def recognize(self, image_bytes, *, recognition_mode, expected_answer):
+        logger.info("AI vision call provider=mock (no external call)")
         return {
             "transcribed_text": expected_answer,
             "confidence": 0.99,
@@ -130,4 +136,5 @@ class MockVisionProvider:
 
 class MockTTSProvider:
     def synthesize(self, text):
+        logger.info("AI tts call provider=mock (no external call)")
         raise TTSSynthesisError("TTS indisponible (mode mock)")

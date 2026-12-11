@@ -2,12 +2,16 @@
 
 import base64
 import json
+import logging
+import time
 
 import openai
 from django.conf import settings
 
 from ._clients import gemini_client
 from .base import HandwritingRecognitionError, QuestGenerationError
+
+logger = logging.getLogger(__name__)
 
 _TEXT_SYSTEM_PROMPT = (
     "Tu es un assistant pédagogique qui crée des défis pour des enfants "
@@ -27,6 +31,19 @@ _RECOGNITION_PROMPT = (
 )
 
 
+def _log_api_error(provider, capability, exc):
+    """Log HTTP-level details of an OpenAI SDK error at ERROR level."""
+    logger.error(
+        "AI API HTTP error provider=%s capability=%s type=%s status_code=%s request_id=%s message=%s",
+        provider,
+        capability,
+        type(exc).__name__,
+        getattr(exc, "status_code", None),
+        getattr(exc, "request_id", None),
+        exc,
+    )
+
+
 class GeminiTextProvider:
     def __init__(self, client=None):
         self._client = client or gemini_client()
@@ -34,6 +51,7 @@ class GeminiTextProvider:
     def generate_challenges(self, *, grade, subject, topic, count):
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
+        start = time.monotonic()
 
         try:
             response = self._client.chat.completions.create(
@@ -44,7 +62,17 @@ class GeminiTextProvider:
                 ],
             )
         except openai.OpenAIError as exc:
+            _log_api_error("gemini", "text", exc)
             raise QuestGenerationError(f"Gemini API error: {exc}") from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        usage = getattr(response, "usage", None)
+        logger.info(
+            "AI text call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+            settings.GEMINI_MODEL,
+            duration_ms,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         content = response.choices[0].message.content
         return json.loads(content)["challenges"]
 
@@ -56,6 +84,7 @@ class GeminiVisionProvider:
     def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
+        start = time.monotonic()
 
         try:
             response = self._client.chat.completions.create(
@@ -76,7 +105,17 @@ class GeminiVisionProvider:
                 ],
             )
         except openai.OpenAIError as exc:
+            _log_api_error("gemini", "vision", exc)
             raise HandwritingRecognitionError(f"Gemini API error: {exc}") from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        usage = getattr(response, "usage", None)
+        logger.info(
+            "AI vision call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+            settings.GEMINI_VL_MODEL,
+            duration_ms,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         transcribed = response.choices[0].message.content.strip()
         return {
             "transcribed_text": transcribed,

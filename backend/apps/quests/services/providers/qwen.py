@@ -2,12 +2,16 @@
 
 import base64
 import json
+import logging
+import time
 
 import openai
 from django.conf import settings
 
 from ._clients import qwen_client
 from .base import HandwritingRecognitionError, QuestGenerationError, TTSSynthesisError
+
+logger = logging.getLogger(__name__)
 
 _TEXT_SYSTEM_PROMPT = (
     "Tu es un assistant pédagogique qui crée des défis pour des enfants "
@@ -27,6 +31,19 @@ _RECOGNITION_PROMPT = (
 )
 
 
+def _log_api_error(provider, capability, exc):
+    """Log HTTP-level details of an OpenAI SDK error at ERROR level."""
+    logger.error(
+        "AI API HTTP error provider=%s capability=%s type=%s status_code=%s request_id=%s message=%s",
+        provider,
+        capability,
+        type(exc).__name__,
+        getattr(exc, "status_code", None),
+        getattr(exc, "request_id", None),
+        exc,
+    )
+
+
 class QwenTextProvider:
     def __init__(self, client=None):
         self._client = client or qwen_client()
@@ -34,6 +51,7 @@ class QwenTextProvider:
     def generate_challenges(self, *, grade, subject, topic, count):
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
+        start = time.monotonic()
 
         try:
             response = self._client.chat.completions.create(
@@ -45,7 +63,17 @@ class QwenTextProvider:
                 response_format={"type": "json_object"},
             )
         except openai.OpenAIError as exc:
+            _log_api_error("qwen", "text", exc)
             raise QuestGenerationError(f"Qwen API error: {exc}") from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        usage = getattr(response, "usage", None)
+        logger.info(
+            "AI text call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+            settings.QWEN_MODEL,
+            duration_ms,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         content = response.choices[0].message.content
         return json.loads(content)["challenges"]
 
@@ -57,6 +85,7 @@ class QwenVisionProvider:
     def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
+        start = time.monotonic()
 
         try:
             response = self._client.chat.completions.create(
@@ -77,7 +106,17 @@ class QwenVisionProvider:
                 ],
             )
         except openai.OpenAIError as exc:
+            _log_api_error("qwen", "vision", exc)
             raise HandwritingRecognitionError(f"Qwen API error: {exc}") from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        usage = getattr(response, "usage", None)
+        logger.info(
+            "AI vision call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+            settings.QWEN_VL_MODEL,
+            duration_ms,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         transcribed = response.choices[0].message.content.strip()
         return {
             "transcribed_text": transcribed,
@@ -90,6 +129,7 @@ class QwenTTSProvider:
         self._client = client or qwen_client()
 
     def synthesize(self, text):
+        start = time.monotonic()
         try:
             response = self._client.post(
                 "/audio/speech",
@@ -100,5 +140,12 @@ class QwenTTSProvider:
                 },
             )
         except openai.OpenAIError as exc:
+            _log_api_error("qwen", "tts", exc)
             raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        logger.info(
+            "AI tts call model=%s provider=qwen duration_ms=%.0f",
+            settings.QWEN_TTS_MODEL,
+            duration_ms,
+        )
         return response.content

@@ -5,11 +5,15 @@ provider via the ``AI_*_PROVIDER`` settings, falling back to the legacy
 ``AI_PROVIDER`` switch. ``AI_MOCK=True`` forces every capability to ``mock``.
 """
 
+import logging
+
 from django.conf import settings
 
 from .gemini import GeminiTextProvider, GeminiVisionProvider
 from .mock import MockTextProvider, MockTTSProvider, MockVisionProvider
 from .qwen import QwenTextProvider, QwenTTSProvider, QwenVisionProvider
+
+logger = logging.getLogger(__name__)
 
 _REGISTRY = {
     ("text", "mock"): MockTextProvider,
@@ -42,4 +46,5 @@ def get_provider(capability):
     provider_cls = _REGISTRY.get((capability, name))
     if provider_cls is None:
         raise ValueError(f"Fournisseur d'IA inconnu pour {capability}: {name}")
+    logger.info("Resolved AI provider capability=%s provider=%s", capability, name)
     return provider_cls()

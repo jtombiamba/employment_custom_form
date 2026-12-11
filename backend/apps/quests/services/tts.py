@@ -1,9 +1,14 @@
 """Provider-agnostic text-to-speech (narration) facade."""
 
+import logging
+import time
+
 from .providers import get_provider, provider_name
 from .providers.base import TTSSynthesisError
 
 __all__ = ["TTSSynthesisError", "synthesize", "tts_available"]
+
+logger = logging.getLogger(__name__)
 
 
 def tts_available():
@@ -12,6 +17,30 @@ def tts_available():
 
 
 def synthesize(text):
+    provider = provider_name("tts")
     if not tts_available():
+        logger.info(
+            "AI tts skipped provider=%s text_length=%s (TTS unavailable/mock)",
+            provider,
+            len(text),
+        )
         raise TTSSynthesisError("TTS indisponible (mode mock)")
-    return get_provider("tts").synthesize(text)
+    logger.info("AI tts request provider=%s text_length=%s", provider, len(text))
+    start = time.monotonic()
+    try:
+        audio = get_provider("tts").synthesize(text)
+    except TTSSynthesisError:
+        logger.exception(
+            "AI tts request failed provider=%s text_length=%s",
+            provider,
+            len(text),
+        )
+        raise
+    duration_ms = (time.monotonic() - start) * 1000
+    logger.info(
+        "AI tts request succeeded provider=%s audio_bytes=%s duration_ms=%.0f",
+        provider,
+        len(audio),
+        duration_ms,
+    )
+    return audio
