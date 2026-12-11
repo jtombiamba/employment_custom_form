@@ -1,13 +1,17 @@
 import pytest
+from django.utils import timezone
 
-from apps.quests.models import Attempt, Challenge, Playthrough, Quest
+from apps.quests.models import Attempt, Challenge, Playthrough, Quest, QuestVersion
 
 
 @pytest.fixture
 def quest_with_playthroughs(user):
     quest = Quest.objects.create(owner=user, title="Rapport", target_grade="CE1")
+    version = QuestVersion.objects.create(
+        quest=quest, status="published", published_at=timezone.now()
+    )
     c1 = Challenge.objects.create(
-        quest=quest,
+        quest_version=version,
         order_index=0,
         input_type="number_pad",
         topic="soustraction",
@@ -16,7 +20,7 @@ def quest_with_playthroughs(user):
         points=15,
     )
     c2 = Challenge.objects.create(
-        quest=quest,
+        quest_version=version,
         order_index=1,
         input_type="number_pad",
         topic="addition",
@@ -25,8 +29,9 @@ def quest_with_playthroughs(user):
         points=15,
     )
 
-    # One completed playthrough with a mix of correct/wrong/retry
-    p = Playthrough.objects.create(quest=quest, status="completed", score=15)
+    p = Playthrough.objects.create(
+        quest=quest, quest_version=version, status="completed", score=15
+    )
     Attempt.objects.create(
         playthrough=p, challenge=c1, is_correct=False, answered_value="9", retry_count=0
     )
@@ -37,8 +42,9 @@ def quest_with_playthroughs(user):
         playthrough=p, challenge=c2, is_correct=True, answered_value="10", retry_count=0
     )
 
-    # One in-progress playthrough (should not count as completed)
-    Playthrough.objects.create(quest=quest, status="in_progress", score=0)
+    Playthrough.objects.create(
+        quest=quest, quest_version=version, status="in_progress", score=0
+    )
     return quest
 
 

@@ -1,16 +1,23 @@
 import io
 
 import pytest
+from django.utils import timezone
 from PIL import Image
 
-from apps.quests.models import Challenge, Quest
+from apps.quests.models import Challenge, Quest, QuestVersion
 
 
 @pytest.fixture
-def handwriting_quest(user):
+def handwriting_version(user):
     quest = Quest.objects.create(owner=user, title="Écriture", target_grade="CP")
-    Challenge.objects.create(
+    version = QuestVersion.objects.create(
         quest=quest,
+        status="published",
+        published_at=timezone.now(),
+        share_pin="654321",
+    )
+    Challenge.objects.create(
+        quest_version=version,
         order_index=0,
         input_type="handwriting_pad",
         subject="reading",
@@ -21,7 +28,7 @@ def handwriting_quest(user):
         recognition_mode="word_text",
         points=15,
     )
-    return quest
+    return version
 
 
 def make_png():
@@ -35,8 +42,8 @@ def make_png():
 
 @pytest.mark.django_db
 class TestHandwritingRecognition:
-    def test_handwriting_attempt_via_image(self, api_client, handwriting_quest):
-        pin = handwriting_quest.share_pin
+    def test_handwriting_attempt_via_image(self, api_client, handwriting_version):
+        pin = handwriting_version.share_pin
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -51,8 +58,8 @@ class TestHandwritingRecognition:
         assert resp.data["is_correct"] is True
         assert resp.data["transcribed_text"] == "chat"
 
-    def test_handwriting_attempt_requires_image(self, api_client, handwriting_quest):
-        pin = handwriting_quest.share_pin
+    def test_handwriting_attempt_requires_image(self, api_client, handwriting_version):
+        pin = handwriting_version.share_pin
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"

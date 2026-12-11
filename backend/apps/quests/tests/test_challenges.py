@@ -1,20 +1,32 @@
 import pytest
 
-from apps.quests.models import Challenge, ChallengeOption, Quest
+from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 
 
 @pytest.fixture
 def quest(user):
-    return Quest.objects.create(
+    quest = Quest.objects.create(
         owner=user, title="Aventure CE1", target_grade="CE1", subject="math"
     )
+    QuestVersion.objects.create(quest=quest)
+    return quest
+
+
+@pytest.fixture
+def version(quest):
+    return quest.versions.first()
+
+
+def challenge_url(quest, version, challenge_id=None):
+    base = f"/api/quests/{quest.id}/versions/{version.id}/challenges/"
+    return f"{base}{challenge_id}/" if challenge_id else base
 
 
 @pytest.mark.django_db
 class TestChallengeCRUD:
-    def test_create_multiple_choice_challenge(self, auth_client, quest):
+    def test_create_multiple_choice_challenge(self, auth_client, quest, version):
         resp = auth_client.post(
-            f"/api/quests/{quest.id}/challenges/",
+            challenge_url(quest, version),
             {
                 "subject": "reading",
                 "topic": "compréhension",
@@ -42,9 +54,9 @@ class TestChallengeCRUD:
         assert len(resp.data["options"]) == 2
         assert resp.data["expected_answer"] == "opt_b"
 
-    def test_create_handwriting_challenge(self, auth_client, quest):
+    def test_create_handwriting_challenge(self, auth_client, quest, version):
         resp = auth_client.post(
-            f"/api/quests/{quest.id}/challenges/",
+            challenge_url(quest, version),
             {
                 "subject": "math",
                 "topic": "soustraction",
@@ -60,15 +72,15 @@ class TestChallengeCRUD:
         assert resp.status_code == 201
         assert resp.data["accepted_aliases"] == ["8", "huit"]
 
-    def test_update_challenge_replaces_options(self, auth_client, quest):
+    def test_update_challenge_replaces_options(self, auth_client, quest, version):
         challenge = Challenge.objects.create(
-            quest=quest, order_index=0, input_type="multiple_choice"
+            quest_version=version, order_index=0, input_type="multiple_choice"
         )
         ChallengeOption.objects.create(
             challenge=challenge, order_index=0, label="Ancien", value="a"
         )
         resp = auth_client.patch(
-            f"/api/quests/{quest.id}/challenges/{challenge.id}/",
+            challenge_url(quest, version, challenge.id),
             {
                 "display_text": "Nouveau",
                 "options": [{"order_index": 0, "label": "Neuf", "value": "b"}],
@@ -80,15 +92,15 @@ class TestChallengeCRUD:
         assert challenge.display_text == "Nouveau"
         assert list(challenge.options.values_list("label", flat=True)) == ["Neuf"]
 
-    def test_reorder_challenges(self, auth_client, quest):
+    def test_reorder_challenges(self, auth_client, quest, version):
         c1 = Challenge.objects.create(
-            quest=quest, order_index=0, input_type="number_pad"
+            quest_version=version, order_index=0, input_type="number_pad"
         )
         c2 = Challenge.objects.create(
-            quest=quest, order_index=1, input_type="number_pad"
+            quest_version=version, order_index=1, input_type="number_pad"
         )
         resp = auth_client.post(
-            f"/api/quests/{quest.id}/challenges/reorder/",
+            f"/api/quests/{quest.id}/versions/{version.id}/challenges/reorder/",
             {"challenge_ids": [str(c2.id), str(c1.id)]},
             format="json",
         )
@@ -98,19 +110,21 @@ class TestChallengeCRUD:
         assert c2.order_index == 0
         assert c1.order_index == 1
 
-    def test_cannot_modify_published_quest(self, auth_client, quest):
+    def test_cannot_modify_published_version(self, auth_client, quest, version):
+        version.status = "published"
+        version.save()
         quest.status = "published"
         quest.save()
         resp = auth_client.post(
-            f"/api/quests/{quest.id}/challenges/",
+            challenge_url(quest, version),
             {"input_type": "number_pad"},
             format="json",
         )
         assert resp.status_code == 403
 
-    def test_other_user_cannot_add_challenge(self, other_client, quest):
+    def test_other_user_cannot_add_challenge(self, other_client, quest, version):
         resp = other_client.post(
-            f"/api/quests/{quest.id}/challenges/",
+            challenge_url(quest, version),
             {"input_type": "number_pad"},
             format="json",
         )

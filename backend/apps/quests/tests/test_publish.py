@@ -2,14 +2,15 @@ import os
 
 import pytest
 
-from apps.quests.models import Challenge, Quest
+from apps.quests.models import Challenge, Quest, QuestVersion
 
 
 @pytest.fixture
-def quest_with_challenge(user):
+def draft_version(user):
     quest = Quest.objects.create(owner=user, title="À publier", target_grade="CE1")
+    version = QuestVersion.objects.create(quest=quest)
     Challenge.objects.create(
-        quest=quest,
+        quest_version=version,
         order_index=0,
         input_type="number_pad",
         display_text="8 + 5 = ?",
@@ -17,53 +18,66 @@ def quest_with_challenge(user):
         expected_answer="13",
         recognition_mode="numeric_digit",
     )
-    return quest
+    return version
+
+
+def publish_url(version):
+    return f"/api/quests/{version.quest_id}/versions/{version.id}/publish/"
 
 
 @pytest.mark.django_db
 class TestPublishQuest:
-    def test_publish_sets_status_and_pin(self, auth_client, quest_with_challenge):
-        quest = quest_with_challenge
-        resp = auth_client.post(f"/api/quests/{quest.id}/publish/")
+    def test_publish_sets_status_and_pin(self, auth_client, draft_version):
+        version = draft_version
+        resp = auth_client.post(publish_url(version))
         assert resp.status_code == 200
         assert resp.data["status"] == "published"
         assert resp.data["share_pin"]
 
-        quest.refresh_from_db()
+        version.refresh_from_db()
+        quest = version.quest
+        assert version.status == "published"
+        assert version.published_at is not None
+        assert len(version.share_pin) == 6
         assert quest.status == "published"
         assert quest.published_at is not None
-        assert len(quest.share_pin) == 6
 
-    def test_publish_skips_audio_without_tts(self, auth_client, quest_with_challenge):
-        quest = quest_with_challenge
-        resp = auth_client.post(f"/api/quests/{quest.id}/publish/")
+    def test_publish_skips_audio_without_tts(self, auth_client, draft_version):
+        version = draft_version
+        resp = auth_client.post(publish_url(version))
         assert resp.status_code == 200
 
-        challenge = quest.challenges.first()
+        challenge = version.challenges.first()
         challenge.refresh_from_db()
         assert challenge.audio_url == ""
 
     def test_publish_generates_audio_when_tts_available(
-        self, auth_client, quest_with_challenge, monkeypatch
+        self, auth_client, draft_version, monkeypatch
     ):
         from apps.quests import tasks
 
         monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
 
-        quest = quest_with_challenge
-        resp = auth_client.post(f"/api/quests/{quest.id}/publish/")
+        version = draft_version
+        resp = auth_client.post(publish_url(version))
         assert resp.status_code == 200
 
-        challenge = quest.challenges.first()
+        challenge = version.challenges.first()
         challenge.refresh_from_db()
         assert challenge.audio_url.startswith("/media/tts/")
 
-        # Audio file was written to the (file-system) test storage
         path = os.path.join(
-            "/tmp/quests-test-media", "tts", str(quest.id), f"{challenge.id}.mp3"
+            "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}.mp3"
         )
         assert os.path.exists(path)
 
-    def test_non_owner_cannot_publish(self, other_client, quest_with_challenge):
-        resp = other_client.post(f"/api/quests/{quest_with_challenge.id}/publish/")
+    def test_publish_non_draft_denied(self, auth_client, draft_version):
+        version = draft_version
+        version.status = "published"
+        version.save()
+        resp = auth_client.post(publish_url(version))
+        assert resp.status_code == 403
+
+    def test_non_owner_cannot_publish(self, other_client, draft_version):
+        resp = other_client.post(publish_url(draft_version))
         assert resp.status_code == 404

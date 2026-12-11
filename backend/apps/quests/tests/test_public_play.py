@@ -1,15 +1,28 @@
 import pytest
+from django.utils import timezone
 
-from apps.quests.models import Challenge, ChallengeOption, Playthrough, Quest
+from apps.quests.models import (
+    Challenge,
+    ChallengeOption,
+    Playthrough,
+    Quest,
+    QuestVersion,
+)
 
 
 @pytest.fixture
-def published_quest(user):
+def published_version(user):
     quest = Quest.objects.create(
         owner=user, title="Aventure", target_grade="CE1", subject="math"
     )
-    c1 = Challenge.objects.create(
+    version = QuestVersion.objects.create(
         quest=quest,
+        status="published",
+        published_at=timezone.now(),
+        share_pin="123456",
+    )
+    c1 = Challenge.objects.create(
+        quest_version=version,
         order_index=0,
         input_type="number_pad",
         display_text="14 - 6 = ?",
@@ -19,7 +32,7 @@ def published_quest(user):
         points=15,
     )
     Challenge.objects.create(
-        quest=quest,
+        quest_version=version,
         order_index=1,
         input_type="number_pad",
         display_text="5 + 5 = ?",
@@ -28,19 +41,19 @@ def published_quest(user):
         points=15,
     )
     ChallengeOption.objects.create(challenge=c1, order_index=0, label="x", value="x")
-    return quest
+    return version
 
 
 @pytest.mark.django_db
 class TestPublicQuest:
-    def test_get_quest_by_pin(self, api_client, published_quest):
-        resp = api_client.get(f"/api/public/quests/{published_quest.share_pin}/")
+    def test_get_quest_by_pin(self, api_client, published_version):
+        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
         assert resp.status_code == 200
         assert resp.data["title"] == "Aventure"
         assert len(resp.data["challenges"]) == 2
 
-    def test_quest_does_not_leak_answers(self, api_client, published_quest):
-        resp = api_client.get(f"/api/public/quests/{published_quest.share_pin}/")
+    def test_quest_does_not_leak_answers(self, api_client, published_version):
+        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
         challenge = resp.data["challenges"][0]
         assert "expected_answer" not in challenge
         assert "accepted_aliases" not in challenge
@@ -51,8 +64,8 @@ class TestPublicQuest:
 
 @pytest.mark.django_db
 class TestPublicPlaythrough:
-    def test_full_playthrough_flow(self, api_client, published_quest):
-        pin = published_quest.share_pin
+    def test_full_playthrough_flow(self, api_client, published_version):
+        pin = published_version.share_pin
 
         quest_resp = api_client.get(f"/api/public/quests/{pin}/")
         challenges = quest_resp.data["challenges"]
@@ -65,7 +78,6 @@ class TestPublicPlaythrough:
         assert start_resp.status_code == 200
         playthrough_id = start_resp.data["playthrough_id"]
 
-        # Correct answer -> points awarded
         attempt_resp = api_client.post(
             f"/api/public/playthroughs/{playthrough_id}/attempts/",
             {"challenge_id": challenges[0]["id"], "answer": "8"},
@@ -75,7 +87,6 @@ class TestPublicPlaythrough:
         assert attempt_resp.data["is_correct"] is True
         assert attempt_resp.data["points_awarded"] == 15
 
-        # Wrong answer -> no points, reveals correct answer
         wrong_resp = api_client.post(
             f"/api/public/playthroughs/{playthrough_id}/attempts/",
             {"challenge_id": challenges[1]["id"], "answer": "99"},
@@ -93,8 +104,8 @@ class TestPublicPlaythrough:
         assert complete_resp.data["score"] == 15
         assert complete_resp.data["total_points"] == 30
 
-    def test_numeric_alias_accepted(self, api_client, published_quest):
-        pin = published_quest.share_pin
+    def test_numeric_alias_accepted(self, api_client, published_version):
+        pin = published_version.share_pin
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         start_resp = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -109,8 +120,10 @@ class TestPublicPlaythrough:
         assert resp.status_code == 200
         assert resp.data["is_correct"] is True
 
-    def test_completed_playthrough_rejects_attempts(self, api_client, published_quest):
-        pin = published_quest.share_pin
+    def test_completed_playthrough_rejects_attempts(
+        self, api_client, published_version
+    ):
+        pin = published_version.share_pin
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         start_resp = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -132,8 +145,9 @@ class TestPublicPlaythrough:
 class TestGrading:
     def test_grade_answer_numeric_normalization(self, user):
         quest = Quest.objects.create(owner=user, title="Q")
+        version = QuestVersion.objects.create(quest=quest)
         challenge = Challenge.objects.create(
-            quest=quest,
+            quest_version=version,
             order_index=0,
             input_type="number_pad",
             expected_answer="8",
@@ -148,8 +162,9 @@ class TestGrading:
 
     def test_grade_answer_word_match(self, user):
         quest = Quest.objects.create(owner=user, title="Q")
+        version = QuestVersion.objects.create(quest=quest)
         challenge = Challenge.objects.create(
-            quest=quest,
+            quest_version=version,
             order_index=0,
             input_type="handwriting_pad",
             expected_answer="chat",
@@ -162,8 +177,8 @@ class TestGrading:
         assert grade_answer(challenge, "le chat") is True
         assert grade_answer(challenge, "chien") is False
 
-    def test_retry_count_increments(self, api_client, published_quest):
-        pin = published_quest.share_pin
+    def test_retry_count_increments(self, api_client, published_version):
+        pin = published_version.share_pin
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
