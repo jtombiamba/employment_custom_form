@@ -7,6 +7,7 @@ import time
 
 import openai
 from django.conf import settings
+from openai._legacy_response import HttpxBinaryResponseContent
 
 from ._clients import qwen_client
 from .base import HandwritingRecognitionError, QuestGenerationError, TTSSynthesisError
@@ -142,12 +143,18 @@ class QwenTTSProvider:
                     "input": {"text": text},
                     "parameters": {"language": "fr-FR", "speaking_rate": 0.92},
                 },
+                cast_to=HttpxBinaryResponseContent,
             )
         except openai.OpenAIError as exc:
             _log_api_error("qwen", "tts", exc)
             raise TTSSynthesisError(
                 f"Qwen TTS error: {exc}", status_code=getattr(exc, "status_code", None)
             ) from exc
+        except Exception as exc:
+            logger.exception(
+                "AI tts unexpected error provider=qwen type=%s", type(exc).__name__
+            )
+            raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
         duration_ms = (time.monotonic() - start) * 1000
         logger.info(
             "AI tts call model=%s provider=qwen duration_ms=%.0f",

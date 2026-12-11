@@ -1,8 +1,10 @@
 import json
 
+import pytest
 from django.test import override_settings
 
 from apps.quests.services.providers import get_provider, provider_name
+from apps.quests.services.providers.base import TTSSynthesisError
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
     GeminiVisionProvider,
@@ -81,8 +83,8 @@ class FakeOpenAI:
         self.post_calls = []
         self._post_content = post_content
 
-    def post(self, path, body=None):
-        self.post_calls.append({"path": path, "body": body})
+    def post(self, path, body=None, cast_to=None):
+        self.post_calls.append({"path": path, "body": body, "cast_to": cast_to})
         return FakePostResponse(self._post_content)
 
 
@@ -154,3 +156,17 @@ def test_qwen_tts_request_shape():
     assert call["body"]["model"] == "cosyvoice-v2"
     assert call["body"]["input"] == {"text": "Bonjour"}
     assert call["body"]["parameters"]["language"] == "fr-FR"
+    assert call["cast_to"] is not None
+
+
+@override_settings(AI_MOCK=False, QWEN_TTS_MODEL="cosyvoice-v2")
+def test_qwen_tts_wraps_unexpected_error():
+    class RaisingClient:
+        def post(self, *args, **kwargs):
+            raise TypeError(
+                "SyncAPIClient.post() missing 1 required keyword-only argument: 'cast_to'"
+            )
+
+    provider = QwenTTSProvider(client=RaisingClient())
+    with pytest.raises(TTSSynthesisError):
+        provider.synthesize("Bonjour")
