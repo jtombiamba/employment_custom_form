@@ -45,7 +45,6 @@ class Quest(UUIDMixin, TimestampMixin):
     )
     settings = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
-    share_pin = models.CharField(max_length=6, blank=True, null=True)
     published_at = models.DateTimeField(null=True, blank=True)
     is_archived = models.BooleanField(default=False)
 
@@ -56,16 +55,46 @@ class Quest(UUIDMixin, TimestampMixin):
     def __str__(self):
         return self.title
 
+
+class QuestVersion(UUIDMixin, TimestampMixin):
+    STATUS_CHOICES = (
+        ("draft", "Brouillon"),
+        ("published", "Publié"),
+        ("archived", "Archivé"),
+    )
+
+    quest = models.ForeignKey(
+        Quest,
+        on_delete=models.CASCADE,
+        related_name="versions",
+        db_column="quest_id",
+    )
+    version_number = models.PositiveIntegerField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    published_at = models.DateTimeField(null=True, blank=True)
+    share_pin = models.CharField(max_length=6, blank=True, null=True, unique=True)
+
+    class Meta:
+        db_table = "quest_versions"
+        ordering = ["-version_number"]  # noqa: RUF012
+        unique_together = ("quest", "version_number")
+
+    def __str__(self):
+        return f"{self.quest.title} v{self.version_number}"
+
     def save(self, *args, **kwargs):
-        if not self.share_pin:
-            self.share_pin = self._generate_unique_pin()
+        if not self.version_number:
+            max_version = QuestVersion.objects.filter(quest=self.quest).aggregate(
+                models.Max("version_number")
+            )["version_number__max"]
+            self.version_number = (max_version or 0) + 1
         super().save(*args, **kwargs)
 
     @staticmethod
     def _generate_unique_pin():
         while True:
             pin = f"{random.randint(100000, 999999)}"
-            if not Quest.objects.filter(share_pin=pin).exists():
+            if not QuestVersion.objects.filter(share_pin=pin).exists():
                 return pin
 
 
@@ -87,11 +116,11 @@ class Challenge(UUIDMixin, TimestampMixin):
         ("option", "Option"),
     )
 
-    quest = models.ForeignKey(
-        Quest,
+    quest_version = models.ForeignKey(
+        QuestVersion,
         on_delete=models.CASCADE,
         related_name="challenges",
-        db_column="quest_id",
+        db_column="quest_version_id",
     )
     order_index = models.PositiveIntegerField(default=0)
     subject = models.CharField(max_length=10, choices=SUBJECT_CHOICES, default="math")
@@ -149,6 +178,14 @@ class Playthrough(UUIDMixin, TimestampMixin):
         on_delete=models.CASCADE,
         related_name="playthroughs",
         db_column="quest_id",
+    )
+    quest_version = models.ForeignKey(
+        QuestVersion,
+        on_delete=models.CASCADE,
+        related_name="playthroughs",
+        db_column="quest_version_id",
+        null=True,
+        blank=True,
     )
     child_name = models.CharField(max_length=100, blank=True, default="")
     status = models.CharField(

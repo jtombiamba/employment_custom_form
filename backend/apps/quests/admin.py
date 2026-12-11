@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Attempt, Challenge, ChallengeOption, Playthrough, Quest
+from .models import (
+    Attempt,
+    Challenge,
+    ChallengeOption,
+    Playthrough,
+    Quest,
+    QuestVersion,
+)
 
 
 class ChallengeOptionInline(admin.TabularInline):
@@ -19,13 +26,21 @@ class QuestAdmin(admin.ModelAdmin):
     list_display = ("title", "owner", "target_grade", "subject", "status", "updated_at")
     list_filter = ("target_grade", "subject", "status")
     search_fields = ("title", "description")
+    readonly_fields = ("published_at",)
+
+
+@admin.register(QuestVersion)
+class QuestVersionAdmin(admin.ModelAdmin):
+    list_display = ("quest", "version_number", "status", "published_at", "share_pin")
+    list_filter = ("status",)
+    search_fields = ("quest__title", "share_pin")
     readonly_fields = ("share_pin", "published_at")
     inlines = (ChallengeInline,)
 
 
 @admin.register(Challenge)
 class ChallengeAdmin(admin.ModelAdmin):
-    list_display = ("topic", "quest", "input_type", "subject", "order_index")
+    list_display = ("topic", "quest_version", "input_type", "subject", "order_index")
     list_filter = ("input_type", "subject")
     search_fields = ("display_text", "topic")
     inlines = (ChallengeOptionInline,)
