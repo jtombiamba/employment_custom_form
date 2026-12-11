@@ -44,6 +44,27 @@ def _log_api_error(provider, capability, exc):
     )
 
 
+def _parse_challenges(content):
+    """Extract the ``challenges`` list from a Gemini JSON response.
+
+    Gemini sometimes wraps the JSON in Markdown code fences, so we locate the
+    outermost JSON object before decoding.
+    """
+    start = content.find("{")
+    end = content.rfind("}")
+    if start == -1 or end <= start:
+        raise QuestGenerationError("Réponse Gemini invalide (aucun JSON retourné)")
+    try:
+        data = json.loads(content[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise QuestGenerationError(f"Réponse Gemini invalide: {exc}") from exc
+    if not isinstance(data, dict) or "challenges" not in data:
+        raise QuestGenerationError(
+            "Réponse Gemini invalide (clé « challenges » manquante)"
+        )
+    return data["challenges"]
+
+
 class GeminiTextProvider:
     def __init__(self, client=None):
         self._client = client or gemini_client()
@@ -63,7 +84,10 @@ class GeminiTextProvider:
             )
         except openai.OpenAIError as exc:
             _log_api_error("gemini", "text", exc)
-            raise QuestGenerationError(f"Gemini API error: {exc}") from exc
+            raise QuestGenerationError(
+                f"Gemini API error: {exc}",
+                status_code=getattr(exc, "status_code", None),
+            ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         usage = getattr(response, "usage", None)
         logger.info(
@@ -74,7 +98,7 @@ class GeminiTextProvider:
             getattr(usage, "completion_tokens", None),
         )
         content = response.choices[0].message.content
-        return json.loads(content)["challenges"]
+        return _parse_challenges(content)
 
 
 class GeminiVisionProvider:
@@ -106,7 +130,10 @@ class GeminiVisionProvider:
             )
         except openai.OpenAIError as exc:
             _log_api_error("gemini", "vision", exc)
-            raise HandwritingRecognitionError(f"Gemini API error: {exc}") from exc
+            raise HandwritingRecognitionError(
+                f"Gemini API error: {exc}",
+                status_code=getattr(exc, "status_code", None),
+            ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         usage = getattr(response, "usage", None)
         logger.info(

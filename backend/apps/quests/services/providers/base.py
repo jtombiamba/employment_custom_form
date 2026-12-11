@@ -3,15 +3,23 @@
 from typing import Protocol
 
 
-class QuestGenerationError(Exception):
+class AIProviderError(Exception):
+    """Base class for AI provider failures, carrying the upstream HTTP status."""
+
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class QuestGenerationError(AIProviderError):
     """Raised when quest generation fails."""
 
 
-class HandwritingRecognitionError(Exception):
+class HandwritingRecognitionError(AIProviderError):
     """Raised when handwriting recognition fails."""
 
 
-class TTSSynthesisError(Exception):
+class TTSSynthesisError(AIProviderError):
     """Raised when TTS synthesis fails or is unavailable."""
 
 

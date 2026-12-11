@@ -64,7 +64,9 @@ class QwenTextProvider:
             )
         except openai.OpenAIError as exc:
             _log_api_error("qwen", "text", exc)
-            raise QuestGenerationError(f"Qwen API error: {exc}") from exc
+            raise QuestGenerationError(
+                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
+            ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         usage = getattr(response, "usage", None)
         logger.info(
@@ -107,7 +109,9 @@ class QwenVisionProvider:
             )
         except openai.OpenAIError as exc:
             _log_api_error("qwen", "vision", exc)
-            raise HandwritingRecognitionError(f"Qwen API error: {exc}") from exc
+            raise HandwritingRecognitionError(
+                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
+            ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         usage = getattr(response, "usage", None)
         logger.info(
@@ -141,7 +145,9 @@ class QwenTTSProvider:
             )
         except openai.OpenAIError as exc:
             _log_api_error("qwen", "tts", exc)
-            raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
+            raise TTSSynthesisError(
+                f"Qwen TTS error: {exc}", status_code=getattr(exc, "status_code", None)
+            ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         logger.info(
             "AI tts call model=%s provider=qwen duration_ms=%.0f",

@@ -18,6 +18,9 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 
+# Never hit real AI providers in tests; keep the mock provider deterministic
+AI_MOCK = True
+
 # Use local filesystem storage in tests (no RustFS needed)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

@@ -1,5 +1,7 @@
 import pytest
 
+from apps.quests.services.providers.base import QuestGenerationError
+
 
 @pytest.mark.django_db
 class TestQuestGenerate:
@@ -58,3 +60,18 @@ class TestQuestGenerate:
             ).status_code
             == 401
         )
+
+    def test_generate_ai_failure_returns_502(self, auth_client, monkeypatch):
+        def boom(**kwargs):
+            raise QuestGenerationError(
+                "Gemini API error: model not found", status_code=404
+            )
+
+        monkeypatch.setattr("apps.quests.views.generate_challenges", boom)
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CP", "subject": "math", "count": 3},
+            format="json",
+        )
+        assert resp.status_code == 502
+        assert resp.data["detail"]
