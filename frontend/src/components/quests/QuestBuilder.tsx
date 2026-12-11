@@ -2,13 +2,21 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   createChallenge,
+  createVersion,
   deleteChallenge,
   getQuest,
+  getVersion,
   listChallenges,
-  publishQuest,
+  listVersions,
+  publishVersion,
   updateChallenge,
 } from "../../api/quests";
-import type { Challenge, ChallengeInputType, ChallengePayload } from "../../types/quests";
+import type {
+  Challenge,
+  ChallengeInputType,
+  ChallengePayload,
+  QuestVersion,
+} from "../../types/quests";
 import { INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
 import { useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
 import { useToast } from "../shared/useToast";
@@ -17,6 +25,12 @@ import { ChallengeEditor } from "./ChallengeEditor";
 import { MagicBuilder } from "./MagicBuilder";
 import { ShareModal } from "./ShareModal";
 
+const VERSION_STATUS_LABELS: Record<string, string> = {
+  draft: "Brouillon",
+  published: "Publié",
+  archived: "Archivé",
+};
+
 export function QuestBuilder() {
   const { id: questId } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -24,9 +38,11 @@ export function QuestBuilder() {
 
   const {
     quest,
+    currentVersion,
     challenges,
     selectedChallengeId,
     setQuest,
+    setVersion,
     setChallenges,
     addChallenge: storeAddChallenge,
     removeChallenge: storeRemoveChallenge,
@@ -36,35 +52,55 @@ export function QuestBuilder() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [versions, setVersions] = useState<QuestVersion[]>([]);
+  const [sharePin, setSharePin] = useState<string | null>(null);
 
   const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
-  const isEditable = quest?.status === "draft";
+  const isEditable = currentVersion?.status === "draft";
+  const liveVersion = versions.find((v) => v.status === "published") ?? null;
 
   const loadData = useCallback(async () => {
     if (!questId) return;
     setIsLoading(true);
     try {
-      setQuest(await getQuest(questId));
-      setChallenges(await listChallenges(questId));
+      const questData = await getQuest(questId);
+      setQuest(questData);
+
+      const versionsData = await listVersions(questId);
+      setVersions(versionsData);
+
+      const active =
+        versionsData.find((v) => v.status === "draft") ??
+        versionsData.find((v) => v.status === "published") ??
+        versionsData[0];
+
+      if (!active) {
+        showError("Aucune version disponible pour cette quête.");
+        return;
+      }
+
+      const fullVersion = await getVersion(questId, active.id);
+      setVersion(fullVersion);
+      setChallenges(await listChallenges(questId, active.id));
     } catch (err) {
       showError(extractApiError(err).message);
     } finally {
       setIsLoading(false);
     }
-  }, [questId, setQuest, setChallenges, showError]);
+  }, [questId, setQuest, setVersion, setChallenges, showError]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   const handleAddChallenge = async (type: ChallengeInputType) => {
-    if (!questId) return;
+    if (!questId || !currentVersion) return;
     setIsSaving(true);
     const optimisticId = crypto.randomUUID();
     storeAddChallenge(type, optimisticId);
     selectChallenge(optimisticId);
     try {
-      const challenge = await createChallenge(questId, {
+      const challenge = await createChallenge(questId, currentVersion.id, {
         subject: "math",
         topic: "",
         input_type: type,
@@ -93,19 +129,19 @@ export function QuestBuilder() {
   };
 
   const handleUpdateChallenge = async (data: Partial<Challenge>) => {
-    if (!questId || !selectedChallengeId) return;
+    if (!questId || !currentVersion || !selectedChallengeId) return;
     useQuestBuilderStore.getState().updateChallenge(selectedChallengeId, data);
     try {
-      await updateChallenge(questId, selectedChallengeId, data);
+      await updateChallenge(questId, currentVersion.id, selectedChallengeId, data);
     } catch (err) {
       showError(extractApiError(err).message);
     }
   };
 
   const handleDeleteChallenge = async (id: string) => {
-    if (!questId) return;
+    if (!questId || !currentVersion) return;
     try {
-      await deleteChallenge(questId, id);
+      await deleteChallenge(questId, currentVersion.id, id);
       storeRemoveChallenge(id);
       if (selectedChallengeId === id) selectChallenge(null);
       success("Défi supprimé");
@@ -115,11 +151,14 @@ export function QuestBuilder() {
   };
 
   const handlePublish = async () => {
-    if (!questId) return;
+    if (!questId || !currentVersion) return;
     setIsSaving(true);
     try {
-      const published = await publishQuest(questId);
-      setQuest(published);
+      const published = await publishVersion(questId, currentVersion.id);
+      setVersion(published);
+      setSharePin(published.share_pin);
+      setQuest(await getQuest(questId));
+      setVersions(await listVersions(questId));
       setShowShareModal(true);
     } catch (err) {
       showError(extractApiError(err).message);
@@ -128,14 +167,31 @@ export function QuestBuilder() {
     }
   };
 
-  const handleGenerated = async (challenges: ChallengePayload[]) => {
+  const handleCreateVersion = async () => {
     if (!questId) return;
     setIsSaving(true);
     try {
+      const newVersion = await createVersion(questId);
+      setVersion(newVersion);
+      setChallenges(newVersion.challenges);
+      setVersions(await listVersions(questId));
+      selectChallenge(null);
+      success("Nouvelle version créée");
+    } catch (err) {
+      showError(extractApiError(err).message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleGenerated = async (challenges: ChallengePayload[]) => {
+    if (!questId || !currentVersion) return;
+    setIsSaving(true);
+    try {
       for (const payload of challenges) {
-        await createChallenge(questId, payload);
+        await createChallenge(questId, currentVersion.id, payload);
       }
-      setChallenges(await listChallenges(questId));
+      setChallenges(await listChallenges(questId, currentVersion.id));
       success(`${challenges.length} défis ajoutés !`);
     } catch (err) {
       showError(extractApiError(err).message);
@@ -152,7 +208,7 @@ export function QuestBuilder() {
     );
   }
 
-  if (!quest) {
+  if (!quest || !currentVersion) {
     return (
       <div className="flex min-h-screen items-center justify-center text-gray-500">
         Quête introuvable.
@@ -181,7 +237,8 @@ export function QuestBuilder() {
             <div>
               <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{quest.title}</h1>
               <p className="text-xs text-gray-500">
-                {quest.target_grade} · {quest.status === "published" ? "Publié" : "Brouillon"}
+                Version {currentVersion.version_number} ·{" "}
+                {VERSION_STATUS_LABELS[currentVersion.status] ?? currentVersion.status}
                 {isSaving && <span className="ml-2 text-[#FF8C7A]">Enregistrement…</span>}
               </p>
             </div>
@@ -196,15 +253,24 @@ export function QuestBuilder() {
                 Publier
               </button>
             )}
+            {currentVersion.status === "published" && (
+              <button
+                onClick={handleCreateVersion}
+                disabled={isSaving}
+                className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+              >
+                + Nouvelle version
+              </button>
+            )}
             <Link
               to={`/quests/${quest.id}/report`}
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
               📊 Rapport
             </Link>
-            {quest.share_pin && (
+            {liveVersion?.share_pin && (
               <Link
-                to={`/play/${quest.share_pin}`}
+                to={`/play/${liveVersion.share_pin}`}
                 className="rounded-full bg-[#8ECAE6] px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-[#7bb8d4]"
               >
                 🎮 Jouer
@@ -306,8 +372,8 @@ export function QuestBuilder() {
 
       <ShareModal
         isOpen={showShareModal}
-        pin={quest.share_pin}
-        shareUrl={`${window.location.origin}/play/${quest.share_pin}`}
+        pin={sharePin}
+        shareUrl={`${window.location.origin}/play/${sharePin}`}
         onClose={() => setShowShareModal(false)}
       />
     </div>
