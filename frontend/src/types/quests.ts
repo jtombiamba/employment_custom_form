@@ -2,6 +2,7 @@ export type QuestGrade = "CP" | "CE1" | "CE2" | "CM1";
 export type QuestSubject = "math" | "reading" | "mixed";
 export type QuestTheme = "sunburst_jump_rope" | "sunburst_thinking" | "sunburst_cheering";
 export type QuestStatus = "draft" | "published";
+export type QuestVersionStatus = "draft" | "published" | "archived";
 
 export interface QuestSettings {
   auto_read_questions?: boolean;
@@ -21,11 +22,24 @@ export interface Quest {
   theme: QuestTheme;
   settings: QuestSettings;
   status: QuestStatus;
-  share_pin: string | null;
   published_at: string | null;
   is_archived: boolean;
   created_at: string;
   updated_at: string;
+  versions_count: number;
+  latest_version: QuestVersion | null;
+}
+
+export interface QuestVersion {
+  id: string;
+  quest_id: string;
+  version_number: number;
+  status: QuestVersionStatus;
+  published_at: string | null;
+  share_pin: string | null;
+  created_at: string;
+  updated_at: string;
+  challenges: Challenge[];
 }
 
 export interface QuestCreatePayload {
@@ -67,7 +81,7 @@ export interface ChallengeOption {
 
 export interface Challenge {
   id: string;
-  quest_id: string;
+  quest_version_id: string;
   order_index: number;
   subject: ChallengeSubject;
   topic: string;

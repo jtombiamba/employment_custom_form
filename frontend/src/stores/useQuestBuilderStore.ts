@@ -1,13 +1,15 @@
 import { create } from "zustand";
-import type { Challenge, ChallengeInputType, Quest } from "../types/quests";
+import type { Challenge, ChallengeInputType, Quest, QuestVersion } from "../types/quests";
 
 interface QuestBuilderState {
   quest: Quest | null;
+  currentVersion: QuestVersion | null;
   challenges: Challenge[];
   selectedChallengeId: string | null;
   isDirty: boolean;
 
   setQuest: (quest: Quest) => void;
+  setVersion: (version: QuestVersion | null) => void;
   setChallenges: (challenges: Challenge[]) => void;
   addChallenge: (type: ChallengeInputType, id?: string) => void;
   updateChallenge: (id: string, data: Partial<Challenge>) => void;
@@ -18,18 +20,20 @@ interface QuestBuilderState {
 
 export const useQuestBuilderStore = create<QuestBuilderState>((set) => ({
   quest: null,
+  currentVersion: null,
   challenges: [],
   selectedChallengeId: null,
   isDirty: false,
 
   setQuest: (quest) => set({ quest }),
+  setVersion: (version) => set({ currentVersion: version }),
   setChallenges: (challenges) => set({ challenges }),
 
   addChallenge: (type, id) =>
     set((state) => {
       const newChallenge: Challenge = {
         id: id || crypto.randomUUID(),
-        quest_id: state.quest?.id || "",
+        quest_version_id: state.currentVersion?.id || "",
         order_index: state.challenges.length,
         subject: "math",
         topic: "",
