@@ -19,6 +19,15 @@ def qwen_client():
     return _clients["qwen"]
 
 
+def qwen_tts_client():
+    if "qwen_tts" not in _clients:
+        _clients["qwen_tts"] = OpenAI(
+            api_key=settings.QWEN_API_KEY,
+            base_url=settings.QWEN_TTS_BASE_URL,
+        )
+    return _clients["qwen_tts"]
+
+
 def gemini_client():
     if "gemini" not in _clients:
         _clients["gemini"] = OpenAI(

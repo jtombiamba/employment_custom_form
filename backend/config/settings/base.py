@@ -250,7 +250,12 @@ QWEN_BASE_URL = os.getenv(
 )
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-plus")
 QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
-QWEN_TTS_MODEL = os.getenv("QWEN_TTS_MODEL", "cosyvoice-v2")
+QWEN_TTS_BASE_URL = os.getenv(
+    "QWEN_TTS_BASE_URL", "https://dashscope-intl.aliyuncs.com/api/v1"
+)
+QWEN_TTS_MODEL = os.getenv("QWEN_TTS_MODEL", "qwen3-tts-flash")
+QWEN_TTS_VOICE = os.getenv("QWEN_TTS_VOICE", "Cherry")
+QWEN_TTS_LANGUAGE = os.getenv("QWEN_TTS_LANGUAGE", "French")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_BASE_URL = os.getenv(
