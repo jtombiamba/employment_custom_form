@@ -10,7 +10,7 @@ export function extractApiError(err: unknown): ApiError {
   if (axios.isAxiosError(err) && err.response?.data) {
     const data = err.response.data;
     return {
-      message: data.message || data.error || "An unexpected error occurred",
+      message: data.message || data.error || data.detail || "An unexpected error occurred",
       source: data.source,
       requestId: data.request_id,
     };

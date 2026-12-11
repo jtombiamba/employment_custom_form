@@ -13,6 +13,18 @@ async function register(page: Page, email: string) {
   ]);
 }
 
+async function publishAndGetPin(page: Page): Promise<string> {
+  const publishResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
+  );
+  await page.getByRole("button", { name: "Publier" }).click();
+  const resp = await publishResp;
+  const pin = (await resp.json()).share_pin as string;
+  expect(pin).toBeTruthy();
+  await page.getByRole("button", { name: "Fermer" }).click();
+  return pin;
+}
+
 test("parent creates a quest and sees it listed", async ({ page }) => {
   const runId = Date.now();
   const email = `parent+${runId}@example.com`;
@@ -135,15 +147,12 @@ test("child plays a quest by PIN and earns points", async ({ page }) => {
 
   await page.locator("#quest-title").fill("Aventure à jouer");
   await page.locator("#quest-grade").selectOption("CP");
-  const createRespPromise = page.waitForResponse(
+  const createResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
-  const createResp = await createRespPromise;
-  const pin = (await createResp.json()).share_pin as string;
-  expect(pin).toBeTruthy();
+  await createResp;
 
-  // Add a multiple-choice challenge (correct answer = "Pluie")
   await page
     .getByRole("listitem")
     .filter({ hasText: "Aventure à jouer" })
@@ -151,6 +160,7 @@ test("child plays a quest by PIN and earns points", async ({ page }) => {
     .click();
   await page.waitForURL("**/quests/**");
 
+  // Add a multiple-choice challenge (correct answer = "Pluie")
   {
     const postResp = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
@@ -190,6 +200,8 @@ test("child plays a quest by PIN and earns points", async ({ page }) => {
     await patchResp;
   }
 
+  const pin = await publishAndGetPin(page);
+
   // Play the quest
   const kidPage = await page.context().newPage();
   await kidPage.goto(`/play/${pin}`);
@@ -219,12 +231,11 @@ test("child draws on the handwriting pad and gets recognition", async ({ page })
   await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Ardoise magique");
-  const createRespPromise = page.waitForResponse(
+  const createResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
-  const createResp = await createRespPromise;
-  const pin = (await createResp.json()).share_pin as string;
+  await createResp;
 
   await page
     .getByRole("listitem")
@@ -267,6 +278,8 @@ test("child draws on the handwriting pad and gets recognition", async ({ page })
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await patchResp;
   }
+
+  const pin = await publishAndGetPin(page);
 
   const kidPage = await page.context().newPage();
   await kidPage.goto(`/play/${pin}`);
@@ -339,7 +352,8 @@ test("parent publishes a quest and shares a PIN link", async ({ page }) => {
   await expect(pinText).toBeVisible();
 
   await page.getByRole("button", { name: "Fermer" }).click();
-  await expect(page.getByText("Publié")).toBeVisible();
+  await expect(page.getByText(/Version 1/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ Nouvelle version" })).toBeVisible();
 });
 
 test("parent views the mastery report after a child plays", async ({ page }) => {
@@ -356,10 +370,7 @@ test("parent views the mastery report after a child plays", async ({ page }) => 
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
   const createResp = await createRespPromise;
-  const { id: questId, share_pin: pin } = (await createResp.json()) as {
-    id: string;
-    share_pin: string;
-  };
+  const { id: questId } = (await createResp.json()) as { id: string };
 
   await page
     .getByRole("listitem")
@@ -383,6 +394,8 @@ test("parent views the mastery report after a child plays", async ({ page }) => 
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await patchResp;
   }
+
+  const pin = await publishAndGetPin(page);
 
   // Child plays: one wrong answer, then a correct answer
   const kidPage = await page.context().newPage();
@@ -415,12 +428,11 @@ test("mascot celebrates with a star burst and mute persists", async ({ page }) =
   await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Fête des étoiles");
-  const createRespPromise = page.waitForResponse(
+  const createResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
-  const createResp = await createRespPromise;
-  const pin = (await createResp.json()).share_pin as string;
+  await createResp;
 
   await page
     .getByRole("listitem")
@@ -446,6 +458,8 @@ test("mascot celebrates with a star burst and mute persists", async ({ page }) =
 
   await addNumberChallenge("Combien font 2 + 2 ?", "4");
   await addNumberChallenge("Combien font 3 + 3 ?", "6");
+
+  const pin = await publishAndGetPin(page);
 
   const kidPage = await page.context().newPage();
   await kidPage.goto(`/play/${pin}`);
