@@ -34,9 +34,7 @@ test("every question is read aloud via speech synthesis", async ({ page }) => {
     (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
-  const createResp = await createRespPromise;
-  const pin = (await createResp.json()).share_pin as string;
-  expect(pin).toBeTruthy();
+  await createRespPromise;
 
   await page
     .getByRole("listitem")
@@ -72,11 +70,12 @@ test("every question is read aloud via speech synthesis", async ({ page }) => {
 
   // Publishing triggers the backend TTS pipeline; in mock mode it must leave
   // audio_url empty so the player falls back to browser speech synthesis.
-  const publishResp = page.waitForResponse(
+  const publishRespPromise = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
-  await publishResp;
+  const pin = (await (await publishRespPromise).json()).share_pin as string;
+  expect(pin).toBeTruthy();
 
   const kidPage = await page.context().newPage();
   await kidPage.addInitScript(() => {
