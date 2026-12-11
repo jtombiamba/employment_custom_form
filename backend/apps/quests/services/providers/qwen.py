@@ -1,10 +1,12 @@
-"""Alibaba Cloud DashScope (OpenAI-compatible) providers."""
+"""Alibaba Cloud DashScope (OpenAI-compatible) providers via the OpenAI SDK."""
 
 import base64
 import json
 
+import openai
 from django.conf import settings
 
+from ._clients import qwen_client
 from .base import HandwritingRecognitionError, QuestGenerationError, TTSSynthesisError
 
 _TEXT_SYSTEM_PROMPT = (
@@ -26,53 +28,40 @@ _RECOGNITION_PROMPT = (
 
 
 class QwenTextProvider:
-    def generate_challenges(self, *, grade, subject, topic, count):
-        import urllib3
+    def __init__(self, client=None):
+        self._client = client or qwen_client()
 
-        http = urllib3.PoolManager()
+    def generate_challenges(self, *, grade, subject, topic, count):
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
 
-        body = json.dumps(
-            {
-                "model": settings.QWEN_MODEL,
-                "messages": [
+        try:
+            response = self._client.chat.completions.create(
+                model=settings.QWEN_MODEL,
+                messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                "response_format": {"type": "json_object"},
-            }
-        )
-        response = http.request(
-            "POST",
-            f"{settings.QWEN_BASE_URL}/chat/completions",
-            body=body,
-            headers={
-                "Authorization": f"Bearer {settings.QWEN_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            timeout=60.0,
-        )
-        if response.status != 200:
-            raise QuestGenerationError(
-                f"Qwen API error {response.status}: {response.data.decode()[:200]}"
+                response_format={"type": "json_object"},
             )
-        data = json.loads(response.data.decode())
-        content = data["choices"][0]["message"]["content"]
+        except openai.OpenAIError as exc:
+            raise QuestGenerationError(f"Qwen API error: {exc}") from exc
+        content = response.choices[0].message.content
         return json.loads(content)["challenges"]
 
 
 class QwenVisionProvider:
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
-        import urllib3
+    def __init__(self, client=None):
+        self._client = client or qwen_client()
 
-        http = urllib3.PoolManager()
+    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
-        body = json.dumps(
-            {
-                "model": settings.QWEN_VL_MODEL,
-                "messages": [
+
+        try:
+            response = self._client.chat.completions.create(
+                model=settings.QWEN_VL_MODEL,
+                messages=[
                     {
                         "role": "user",
                         "content": [
@@ -86,24 +75,10 @@ class QwenVisionProvider:
                         ],
                     }
                 ],
-            }
-        )
-        response = http.request(
-            "POST",
-            f"{settings.QWEN_BASE_URL}/chat/completions",
-            body=body,
-            headers={
-                "Authorization": f"Bearer {settings.QWEN_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            timeout=60.0,
-        )
-        if response.status != 200:
-            raise HandwritingRecognitionError(
-                f"Qwen API error {response.status}: {response.data.decode()[:200]}"
             )
-        data = json.loads(response.data.decode())
-        transcribed = data["choices"][0]["message"]["content"].strip()
+        except openai.OpenAIError as exc:
+            raise HandwritingRecognitionError(f"Qwen API error: {exc}") from exc
+        transcribed = response.choices[0].message.content.strip()
         return {
             "transcribed_text": transcribed,
             "confidence": 1.0,
@@ -111,29 +86,19 @@ class QwenVisionProvider:
 
 
 class QwenTTSProvider:
-    def synthesize(self, text):
-        import urllib3
+    def __init__(self, client=None):
+        self._client = client or qwen_client()
 
-        http = urllib3.PoolManager()
-        body = json.dumps(
-            {
-                "model": settings.QWEN_TTS_MODEL,
-                "input": {"text": text},
-                "parameters": {"language": "fr-FR", "speaking_rate": 0.92},
-            }
-        )
-        response = http.request(
-            "POST",
-            f"{settings.QWEN_BASE_URL}/audio/speech",
-            body=body,
-            headers={
-                "Authorization": f"Bearer {settings.QWEN_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            timeout=60.0,
-        )
-        if response.status != 200:
-            raise TTSSynthesisError(
-                f"Qwen TTS error {response.status}: {response.data.decode()[:200]}"
+    def synthesize(self, text):
+        try:
+            response = self._client.post(
+                "/audio/speech",
+                body={
+                    "model": settings.QWEN_TTS_MODEL,
+                    "input": {"text": text},
+                    "parameters": {"language": "fr-FR", "speaking_rate": 0.92},
+                },
             )
-        return response.data
+        except openai.OpenAIError as exc:
+            raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
+        return response.content

@@ -1,10 +1,12 @@
-"""Google Gemini providers (REST via urllib3, x-goog-api-key auth)."""
+"""Google Gemini providers via the OpenAI SDK compatibility layer."""
 
 import base64
 import json
 
+import openai
 from django.conf import settings
 
+from ._clients import gemini_client
 from .base import HandwritingRecognitionError, QuestGenerationError
 
 _TEXT_SYSTEM_PROMPT = (
@@ -25,75 +27,57 @@ _RECOGNITION_PROMPT = (
 )
 
 
-def _generate_content(http, model, body, error_type):
-    response = http.request(
-        "POST",
-        f"{settings.GEMINI_BASE_URL}/models/{model}:generateContent",
-        body=body,
-        headers={
-            "x-goog-api-key": settings.GEMINI_API_KEY,
-            "Content-Type": "application/json",
-        },
-        timeout=60.0,
-    )
-    if response.status != 200:
-        raise error_type(
-            f"Gemini API error {response.status}: {response.data.decode()[:200]}"
-        )
-    data = json.loads(response.data.decode())
-    return data["candidates"][0]["content"]["parts"][0]["text"]
-
-
 class GeminiTextProvider:
-    def generate_challenges(self, *, grade, subject, topic, count):
-        import urllib3
+    def __init__(self, client=None):
+        self._client = client or gemini_client()
 
-        http = urllib3.PoolManager()
+    def generate_challenges(self, *, grade, subject, topic, count):
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
 
-        body = json.dumps(
-            {
-                "systemInstruction": {"parts": [{"text": system_prompt}]},
-                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                "generationConfig": {"responseMimeType": "application/json"},
-            }
-        )
-        content = _generate_content(
-            http, settings.GEMINI_MODEL, body, QuestGenerationError
-        )
+        try:
+            response = self._client.chat.completions.create(
+                model=settings.GEMINI_MODEL,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            )
+        except openai.OpenAIError as exc:
+            raise QuestGenerationError(f"Gemini API error: {exc}") from exc
+        content = response.choices[0].message.content
         return json.loads(content)["challenges"]
 
 
 class GeminiVisionProvider:
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
-        import urllib3
+    def __init__(self, client=None):
+        self._client = client or gemini_client()
 
-        http = urllib3.PoolManager()
+    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
 
-        body = json.dumps(
-            {
-                "contents": [
+        try:
+            response = self._client.chat.completions.create(
+                model=settings.GEMINI_VL_MODEL,
+                messages=[
                     {
                         "role": "user",
-                        "parts": [
+                        "content": [
                             {
-                                "inlineData": {
-                                    "mimeType": "image/png",
-                                    "data": image_b64,
-                                }
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": f"data:image/png;base64,{image_b64}"
+                                },
                             },
-                            {"text": prompt},
+                            {"type": "text", "text": prompt},
                         ],
                     }
                 ],
-            }
-        )
-        transcribed = _generate_content(
-            http, settings.GEMINI_VL_MODEL, body, HandwritingRecognitionError
-        ).strip()
+            )
+        except openai.OpenAIError as exc:
+            raise HandwritingRecognitionError(f"Gemini API error: {exc}") from exc
+        transcribed = response.choices[0].message.content.strip()
         return {
             "transcribed_text": transcribed,
             "confidence": 1.0,

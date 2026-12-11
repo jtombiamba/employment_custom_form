@@ -8,7 +8,11 @@ from apps.quests.services.providers.gemini import (
     GeminiVisionProvider,
 )
 from apps.quests.services.providers.mock import MockTextProvider
-from apps.quests.services.providers.qwen import QwenTTSProvider
+from apps.quests.services.providers.qwen import (
+    QwenTextProvider,
+    QwenTTSProvider,
+    QwenVisionProvider,
+)
 
 
 @override_settings(
@@ -40,80 +44,113 @@ def test_tts_stays_qwen_when_text_uses_gemini():
     assert provider_name("tts") == "qwen"
 
 
-class FakeResponse:
-    def __init__(self, status, payload):
-        self.status = status
-        self.data = json.dumps(payload).encode()
+class FakeMessage:
+    def __init__(self, content):
+        self.content = content
 
 
-class FakePool:
-    def __init__(self):
-        self.requests = []
+class FakeChatResponse:
+    def __init__(self, content):
+        self.choices = [type("Choice", (), {"message": FakeMessage(content)})()]
 
-    def request(self, method, url, body=None, headers=None, timeout=None):
-        self.requests.append(
-            {"method": method, "url": url, "body": body, "headers": headers}
-        )
-        return FakeResponse(200, self.payload)
 
-    def __call__(self):
-        return self
+class FakePostResponse:
+    def __init__(self, content):
+        self.content = content
+
+
+class FakeCompletions:
+    def __init__(self, client):
+        self._client = client
+
+    def create(self, **kwargs):
+        self._client.chat_kwargs = kwargs
+        return self._client.chat_response
+
+
+class FakeChat:
+    def __init__(self, client):
+        self.completions = FakeCompletions(client)
+
+
+class FakeOpenAI:
+    def __init__(self, chat_content=None, post_content=b""):
+        self.chat_response = FakeChatResponse(chat_content)
+        self.chat = FakeChat(self)
+        self.chat_kwargs = None
+        self.post_calls = []
+        self._post_content = post_content
+
+    def post(self, path, body=None):
+        self.post_calls.append({"path": path, "body": body})
+        return FakePostResponse(self._post_content)
 
 
 @override_settings(
     AI_MOCK=False,
     GEMINI_MODEL="gemini-2.5-flash-lite",
     GEMINI_VL_MODEL="gemini-2.5-flash-lite",
-    GEMINI_BASE_URL="https://example.invalid/v1beta",
-    GEMINI_API_KEY="test-key",
 )
-def test_gemini_text_request_shape(monkeypatch):
-    pool = FakePool()
-    pool.payload = {
-        "candidates": [
-            {
-                "content": {
-                    "parts": [
-                        {"text": json.dumps({"challenges": [{"subject": "math"}]})}
-                    ]
-                }
-            }
-        ]
-    }
-    monkeypatch.setattr("urllib3.PoolManager", lambda *a, **k: pool)
-
-    result = GeminiTextProvider().generate_challenges(
+def test_gemini_text_request_shape():
+    client = FakeOpenAI(chat_content=json.dumps({"challenges": [{"subject": "math"}]}))
+    result = GeminiTextProvider(client=client).generate_challenges(
         grade="CP", subject="math", topic="", count=1
     )
     assert result == [{"subject": "math"}]
 
-    req = pool.requests[0]
-    assert req["url"].endswith("/models/gemini-2.5-flash-lite:generateContent")
-    assert req["headers"]["x-goog-api-key"] == "test-key"
-    body = json.loads(req["body"])
-    assert body["generationConfig"]["responseMimeType"] == "application/json"
-    assert "systemInstruction" in body
+    kwargs = client.chat_kwargs
+    assert kwargs["model"] == "gemini-2.5-flash-lite"
+    messages = kwargs["messages"]
+    assert messages[0]["role"] == "system"
+    assert messages[1]["role"] == "user"
 
 
-@override_settings(
-    AI_MOCK=False,
-    GEMINI_VL_MODEL="gemini-2.5-flash-lite",
-    GEMINI_BASE_URL="https://example.invalid/v1beta",
-    GEMINI_API_KEY="test-key",
-)
-def test_gemini_vision_request_shape(monkeypatch):
-    pool = FakePool()
-    pool.payload = {"candidates": [{"content": {"parts": [{"text": "chat\n"}]}}]}
-    monkeypatch.setattr("urllib3.PoolManager", lambda *a, **k: pool)
-
-    result = GeminiVisionProvider().recognize(
+@override_settings(AI_MOCK=False, GEMINI_VL_MODEL="gemini-2.5-flash-lite")
+def test_gemini_vision_request_shape():
+    client = FakeOpenAI(chat_content="chat\n")
+    result = GeminiVisionProvider(client=client).recognize(
         b"\x89PNG", recognition_mode="word_text", expected_answer="chat"
     )
     assert result == {"transcribed_text": "chat", "confidence": 1.0}
 
-    req = pool.requests[0]
-    assert req["url"].endswith("/models/gemini-2.5-flash-lite:generateContent")
-    body = json.loads(req["body"])
-    parts = body["contents"][0]["parts"]
-    assert parts[0]["inlineData"]["mimeType"] == "image/png"
-    assert parts[0]["inlineData"]["data"]
+    kwargs = client.chat_kwargs
+    assert kwargs["model"] == "gemini-2.5-flash-lite"
+    content = kwargs["messages"][0]["content"]
+    assert content[0]["type"] == "image_url"
+    assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+@override_settings(AI_MOCK=False, QWEN_MODEL="qwen-plus")
+def test_qwen_text_request_shape():
+    client = FakeOpenAI(chat_content=json.dumps({"challenges": [{"subject": "math"}]}))
+    result = QwenTextProvider(client=client).generate_challenges(
+        grade="CP", subject="math", topic="", count=1
+    )
+    assert result == [{"subject": "math"}]
+
+    kwargs = client.chat_kwargs
+    assert kwargs["model"] == "qwen-plus"
+    assert kwargs["response_format"] == {"type": "json_object"}
+
+
+@override_settings(AI_MOCK=False, QWEN_VL_MODEL="qwen-vl-max")
+def test_qwen_vision_request_shape():
+    client = FakeOpenAI(chat_content="chat\n")
+    result = QwenVisionProvider(client=client).recognize(
+        b"\x89PNG", recognition_mode="word_text", expected_answer="chat"
+    )
+    assert result == {"transcribed_text": "chat", "confidence": 1.0}
+    assert client.chat_kwargs["model"] == "qwen-vl-max"
+
+
+@override_settings(AI_MOCK=False, QWEN_TTS_MODEL="cosyvoice-v2")
+def test_qwen_tts_request_shape():
+    client = FakeOpenAI(post_content=b"fake-mp3")
+    result = QwenTTSProvider(client=client).synthesize("Bonjour")
+    assert result == b"fake-mp3"
+
+    call = client.post_calls[0]
+    assert call["path"] == "/audio/speech"
+    assert call["body"]["model"] == "cosyvoice-v2"
+    assert call["body"]["input"] == {"text": "Bonjour"}
+    assert call["body"]["parameters"]["language"] == "fr-FR"

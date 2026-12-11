@@ -17,6 +17,7 @@ dependencies = [
     "python-dotenv>=1.0,<2.0",
     "django-guid>=3.5,<4.0",
     "uuid7>=0.1.0",
+    "openai>=1.40,<2.0",
 ]
 
 [project.optional-dependencies]
