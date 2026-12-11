@@ -1,0 +1,60 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repository.
+
+## Project
+
+Kids learning game: parents build versioned "quests" (math / reading
+challenges), children answer them via a shared PIN (number pad, multiple
+choice, or a handwriting pad), and results are reported/exported.
+
+- `backend/` — Django 5 + DRF, Python 3.12, Celery + Redis, PostgreSQL, RustFS (S3).
+- `frontend/` — React 18 + TypeScript + Vite + Tailwind, Zustand, Playwright (e2e).
+- `infra/`, `docker-compose.yml`, `.github/` — deployment and CI.
+
+## Commands
+
+Backend tests (from `backend/`):
+
+```bash
+.venv/bin/python -m pytest
+```
+
+Dependencies are managed with `uv` (`uv sync`, `uv lock`). Ruff is enforced via
+pre-commit (not installed in the venv): `pre-commit run --all-files`.
+
+Frontend (from `frontend/`):
+
+```bash
+npm run build     # tsc -b && vite build
+npm run lint      # eslint
+npm run test      # vitest
+npm run test:e2e  # playwright
+```
+
+## AI providers (backend)
+
+AI capabilities are abstracted behind provider-agnostic facades that delegate
+to a per-capability registry (`backend/apps/quests/services/providers/`).
+
+- Capabilities: `text` (quest generation), `vision` (handwriting recognition),
+  `tts` (narration).
+- Selection via `AI_TEXT_PROVIDER`, `AI_VISION_PROVIDER`, `AI_TTS_PROVIDER`,
+  falling back to legacy `AI_PROVIDER`; `AI_MOCK=True` forces `mock`.
+- Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
+- TTS has no Gemini provider — use `qwen` (CosyVoice) or rely on the frontend
+  `speechSynthesis` fallback.
+- Providers use the `openai` SDK and accept an injectable `client` (dependency
+  injection) for testing. Do not add `urllib3` back for AI calls.
+
+Add a new provider by subclassing the Protocols in `providers/base.py` and
+registering it in `providers/__init__.py`.
+
+## Conventions
+
+- Commit early and often at meaningful, testable milestones; keep each commit
+  building and green.
+- Never commit secrets or `.env`; use `.env.example` for documentation.
+- `skills/` is untracked (gitignored) for local/personal scratch work.
+- Follow existing code style; pre-commit hooks (ruff, prettier, eslint) run
+  automatically on commit.
