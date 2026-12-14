@@ -14,7 +14,7 @@ import type {
   PublicQuest,
 } from "../../types/quests";
 import { extractApiError } from "../../utils/errors";
-import { resolveMediaUrl } from "../../utils/runtimeConfig";
+import { getNarrationTimeoutMs, resolveMediaUrl } from "../../utils/runtimeConfig";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { CompletionView } from "./CompletionView";
 import { HandwritingPad } from "./HandwritingPad";
@@ -44,6 +44,7 @@ export function QuestPlayer() {
 
   const challenge: PublicChallenge | undefined = quest?.challenges[currentIndex];
   const audioRef = useRef<HTMLAudioElement>(null);
+  const narrationCleanupRef = useRef<(() => void) | null>(null);
 
   const speak = useCallback(
     (text: string) => {
@@ -88,12 +89,55 @@ export function QuestPlayer() {
   const audioSrc = challenge?.audio_url ? resolveMediaUrl(challenge.audio_url) : null;
 
   const playNarration = useCallback(() => {
+    narrationCleanupRef.current?.();
+    narrationCleanupRef.current = null;
+
     const audio = audioRef.current;
-    if (audioSrc && audio) {
-      audio.play().catch(() => speak(spokenText));
-    } else {
+    if (!audioSrc || !audio) {
       speak(spokenText);
+      return;
     }
+
+    let settled = false;
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("error", onError);
+    };
+
+    const fallback = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      audio.pause();
+      speak(spokenText);
+    };
+
+    const onPlaying = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+    };
+
+    const onError = () => fallback();
+
+    const timer = window.setTimeout(fallback, getNarrationTimeoutMs());
+
+    audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("error", onError);
+
+    narrationCleanupRef.current = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      audio.pause();
+    };
+
+    audio.play().catch((err) => {
+      if (err?.name === "AbortError") return;
+      fallback();
+    });
   }, [audioSrc, speak, spokenText]);
 
   useEffect(() => {
@@ -101,6 +145,13 @@ export function QuestPlayer() {
       playNarration();
     }
   }, [currentChallengeId, quest?.settings.auto_read_questions, playNarration]);
+
+  useEffect(() => {
+    return () => {
+      narrationCleanupRef.current?.();
+      narrationCleanupRef.current = null;
+    };
+  }, []);
 
   const processResult = async (result: AttemptResult) => {
     setScore(result.score);
@@ -194,12 +245,7 @@ export function QuestPlayer() {
       }}
     >
       {audioSrc && (
-        <audio
-          ref={audioRef}
-          src={audioSrc}
-          data-testid="narration-audio"
-          onError={() => speak(spokenText)}
-        />
+        <audio ref={audioRef} src={audioSrc} preload="auto" data-testid="narration-audio" />
       )}
       <div className="mx-auto max-w-5xl px-4 py-6">
         <HUD

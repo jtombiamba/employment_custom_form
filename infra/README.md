@@ -83,6 +83,7 @@ Celery services from starting before PostgreSQL is ready.
 | `CORS_ALLOWED_ORIGINS` | CORS allowed origins |
 | `FRONTEND_URL` | Public frontend URL |
 | `VITE_API_BASE_URL` | API base URL for frontend |
+| `VITE_NARRATION_TIMEOUT_MS` | Narration media-fetch fallback timeout (ms), default 3000 |
 | `DEPLOY_HOST` | Production server hostname |
 | `DEPLOY_USER` | SSH user for deployment |
 | `DEPLOY_SSH_KEY` | SSH private key for deployment |
