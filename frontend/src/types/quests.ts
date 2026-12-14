@@ -90,6 +90,7 @@ export interface Challenge {
   spoken_text: string;
   audio_url: string;
   hint_text: string;
+  hint_audio_url: string;
   expected_answer: string;
   accepted_aliases: string[];
   recognition_mode: RecognitionMode;
@@ -146,6 +147,7 @@ export interface PublicChallenge {
   spoken_text: string;
   audio_url: string;
   hint_text: string;
+  hint_audio_url: string;
   points: number;
   options: PublicChallengeOption[];
 }

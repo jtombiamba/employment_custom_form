@@ -15,6 +15,7 @@ def draft_version(user):
         input_type="number_pad",
         display_text="8 + 5 = ?",
         spoken_text="Huit plus cinq égale quoi ?",
+        hint_text="Pense à compter sur tes doigts.",
         expected_answer="13",
         recognition_mode="numeric_digit",
     )
@@ -50,6 +51,7 @@ class TestPublishQuest:
         challenge = version.challenges.first()
         challenge.refresh_from_db()
         assert challenge.audio_url == ""
+        assert challenge.hint_audio_url == ""
 
     def test_publish_generates_audio_when_tts_available(
         self, auth_client, draft_version, monkeypatch
@@ -68,6 +70,26 @@ class TestPublishQuest:
 
         path = os.path.join(
             "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}.mp3"
+        )
+        assert os.path.exists(path)
+
+    def test_publish_generates_hint_audio_when_tts_available(
+        self, auth_client, draft_version, monkeypatch
+    ):
+        from apps.quests import tasks
+
+        monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
+
+        version = draft_version
+        resp = auth_client.post(publish_url(version))
+        assert resp.status_code == 200
+
+        challenge = version.challenges.first()
+        challenge.refresh_from_db()
+        assert challenge.hint_audio_url.startswith("/media/tts/")
+
+        path = os.path.join(
+            "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}-hint.mp3"
         )
         assert os.path.exists(path)
 

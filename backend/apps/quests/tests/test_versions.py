@@ -45,6 +45,7 @@ class TestQuestVersions:
         copied = v2.challenges.first()
         assert copied.display_text == "1 + 1 = ?"
         assert copied.audio_url == ""
+        assert copied.hint_audio_url == ""
 
     def test_new_version_increments_number(self, auth_client, quest):
         first = QuestVersion.objects.create(quest=quest)

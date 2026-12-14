@@ -65,6 +65,7 @@ export const useQuestBuilderStore = create<QuestBuilderState>((set) => ({
         spoken_text: "",
         audio_url: "",
         hint_text: "",
+        hint_audio_url: "",
         expected_answer: "",
         accepted_aliases: [],
         recognition_mode: type === "multiple_choice" ? "option" : "numeric_digit",

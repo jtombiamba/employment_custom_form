@@ -46,6 +46,7 @@ class PublicQuestView(APIView):
                         "spoken_text": c.spoken_text,
                         "audio_url": c.audio_url,
                         "hint_text": c.hint_text,
+                        "hint_audio_url": c.hint_audio_url,
                         "points": c.points,
                         "options": [
                             {

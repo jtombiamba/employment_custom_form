@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   completePlaythrough,
@@ -13,8 +13,9 @@ import type {
   PublicChallenge,
   PublicQuest,
 } from "../../types/quests";
+import { useQuestAudio } from "../../hooks/useQuestAudio";
 import { extractApiError } from "../../utils/errors";
-import { getNarrationTimeoutMs, resolveMediaUrl } from "../../utils/runtimeConfig";
+import { resolveMediaUrl } from "../../utils/runtimeConfig";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { CompletionView } from "./CompletionView";
 import { HandwritingPad } from "./HandwritingPad";
@@ -43,20 +44,6 @@ export function QuestPlayer() {
   const [error, setError] = useState<string | null>(null);
 
   const challenge: PublicChallenge | undefined = quest?.challenges[currentIndex];
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const narrationCleanupRef = useRef<(() => void) | null>(null);
-
-  const speak = useCallback(
-    (text: string) => {
-      if (muted || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "fr-FR";
-      utterance.rate = 0.9;
-      window.speechSynthesis.speak(utterance);
-    },
-    [muted],
-  );
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
@@ -87,71 +74,20 @@ export function QuestPlayer() {
   const currentChallengeId = challenge?.id;
   const spokenText = challenge?.spoken_text || challenge?.display_text || "";
   const audioSrc = challenge?.audio_url ? resolveMediaUrl(challenge.audio_url) : null;
-
-  const playNarration = useCallback(() => {
-    narrationCleanupRef.current?.();
-    narrationCleanupRef.current = null;
-
-    const audio = audioRef.current;
-    if (!audioSrc || !audio) {
-      speak(spokenText);
-      return;
-    }
-
-    let settled = false;
-
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      audio.removeEventListener("playing", onPlaying);
-      audio.removeEventListener("error", onError);
-    };
-
-    const fallback = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      audio.pause();
-      speak(spokenText);
-    };
-
-    const onPlaying = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-    };
-
-    const onError = () => fallback();
-
-    const timer = window.setTimeout(fallback, getNarrationTimeoutMs());
-
-    audio.addEventListener("playing", onPlaying);
-    audio.addEventListener("error", onError);
-
-    narrationCleanupRef.current = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      audio.pause();
-    };
-
-    audio.play().catch((err) => {
-      if (err?.name === "AbortError") return;
-      fallback();
-    });
-  }, [audioSrc, speak, spokenText]);
+  const hintAudioSrc = challenge?.hint_audio_url ? resolveMediaUrl(challenge.hint_audio_url) : null;
+  const { audioRef, hintAudioRef, playNarration, playHint } = useQuestAudio({
+    muted,
+    audioSrc,
+    hintAudioSrc,
+    spokenText,
+    hintText: challenge?.hint_text ?? "",
+  });
 
   useEffect(() => {
     if (currentChallengeId && quest?.settings.auto_read_questions !== false) {
       playNarration();
     }
   }, [currentChallengeId, quest?.settings.auto_read_questions, playNarration]);
-
-  useEffect(() => {
-    return () => {
-      narrationCleanupRef.current?.();
-      narrationCleanupRef.current = null;
-    };
-  }, []);
 
   const processResult = async (result: AttemptResult) => {
     setScore(result.score);
@@ -247,6 +183,9 @@ export function QuestPlayer() {
       {audioSrc && (
         <audio ref={audioRef} src={audioSrc} preload="auto" data-testid="narration-audio" />
       )}
+      {hintAudioSrc && (
+        <audio ref={hintAudioRef} src={hintAudioSrc} preload="auto" data-testid="hint-audio" />
+      )}
       <div className="mx-auto max-w-5xl px-4 py-6">
         <HUD
           statuses={statuses}
@@ -284,7 +223,7 @@ export function QuestPlayer() {
                 </button>
                 {challenge.hint_text && (
                   <button
-                    onClick={() => speak(challenge.hint_text)}
+                    onClick={playHint}
                     aria-label="Indice"
                     className="rounded-full bg-[#FFD166] px-3 py-1.5 text-sm font-semibold text-gray-900 shadow hover:bg-amber-200"
                   >

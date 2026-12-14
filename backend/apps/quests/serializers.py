@@ -32,13 +32,14 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "spoken_text",
             "audio_url",
             "hint_text",
+            "hint_audio_url",
             "expected_answer",
             "accepted_aliases",
             "recognition_mode",
             "points",
             "options",
         )
-        read_only_fields = ("id", "quest_version_id", "audio_url")
+        read_only_fields = ("id", "quest_version_id", "audio_url", "hint_audio_url")
 
 
 class ChallengeWriteSerializer(serializers.ModelSerializer):
@@ -57,6 +58,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             "spoken_text",
             "audio_url",
             "hint_text",
+            "hint_audio_url",
             "expected_answer",
             "accepted_aliases",
             "recognition_mode",

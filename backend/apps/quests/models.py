@@ -132,6 +132,7 @@ class Challenge(UUIDMixin, TimestampMixin):
     spoken_text = models.TextField(blank=True, default="")
     audio_url = models.CharField(max_length=255, blank=True, default="")
     hint_text = models.TextField(blank=True, default="")
+    hint_audio_url = models.CharField(max_length=255, blank=True, default="")
     expected_answer = models.CharField(max_length=255, blank=True, default="")
     accepted_aliases = models.JSONField(default=list, blank=True)
     recognition_mode = models.CharField(

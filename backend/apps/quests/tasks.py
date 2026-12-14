@@ -9,43 +9,62 @@ from .services.tts import TTSSynthesisError, synthesize
 logger = logging.getLogger(__name__)
 
 
+def _synthesize_and_store(text, key):
+    """Synthesize ``text`` and store it under ``key``, returning its public URL.
+
+    Returns an empty string when there is no text or TTS is unavailable so the
+    frontend can fall back to browser ``speechSynthesis``.
+    """
+    if not text:
+        return ""
+    try:
+        audio = synthesize(text)
+    except TTSSynthesisError:
+        logger.info("Celery task skipped key=%s reason=tts_unavailable", key)
+        return ""
+    store_audio(key, audio)
+    return audio_url(key)
+
+
 @shared_task
 def generate_challenge_audio(challenge_id):
-    """Synthesize narration for a challenge and store it, then set audio_url.
+    """Synthesize narration and hint audio for a challenge and store them.
 
     When no real TTS provider is configured (mock), synthesis is skipped and
-    ``audio_url`` is left empty so the frontend falls back to browser
-    ``speechSynthesis``.
+    ``audio_url`` / ``hint_audio_url`` are left empty so the frontend falls
+    back to browser ``speechSynthesis``.
     """
     logger.info(
         "Celery task started name=generate_challenge_audio challenge_id=%s",
         challenge_id,
     )
     challenge = Challenge.objects.get(id=challenge_id)
-    text = challenge.spoken_text or challenge.display_text
-    if not text:
+
+    updates = {}
+    narration_text = challenge.spoken_text or challenge.display_text
+    if narration_text:
+        updates["audio_url"] = _synthesize_and_store(
+            narration_text, f"tts/{challenge.quest_version_id}/{challenge_id}.mp3"
+        )
+    if challenge.hint_text:
+        updates["hint_audio_url"] = _synthesize_and_store(
+            challenge.hint_text,
+            f"tts/{challenge.quest_version_id}/{challenge_id}-hint.mp3",
+        )
+
+    if not updates:
         logger.info("Celery task skipped challenge_id=%s reason=no_text", challenge_id)
         return f"No text for challenge {challenge_id}"
 
-    try:
-        audio = synthesize(text)
-    except TTSSynthesisError:
-        logger.info(
-            "Celery task skipped challenge_id=%s reason=tts_unavailable", challenge_id
-        )
-        return f"Skipped audio for challenge {challenge_id} (TTS unavailable)"
-
-    key = f"tts/{challenge.quest_version_id}/{challenge_id}.mp3"
-    store_audio(key, audio)
-
-    challenge.audio_url = audio_url(key)
-    challenge.save(update_fields=["audio_url"])
+    for field, value in updates.items():
+        setattr(challenge, field, value)
+    challenge.save(update_fields=list(updates))
     logger.info(
-        "Celery task succeeded name=generate_challenge_audio challenge_id=%s audio_url=%s",
+        "Celery task succeeded name=generate_challenge_audio challenge_id=%s %s",
         challenge_id,
-        challenge.audio_url,
+        {field: value or "" for field, value in updates.items()},
     )
-    return challenge.audio_url
+    return updates
 
 
 @shared_task
