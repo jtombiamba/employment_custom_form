@@ -9,7 +9,6 @@ export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const undoStackRef = useRef<string[]>([]);
-  const debounceRef = useRef<number | null>(null);
   const [hasInk, setHasInk] = useState(false);
 
   const resizeCanvas = useCallback(() => {
@@ -68,15 +67,14 @@ export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
   const handlePointerUp = () => {
     if (!drawingRef.current) return;
     drawingRef.current = false;
+  };
 
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    debounceRef.current = window.setTimeout(() => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.toBlob((blob) => {
-        if (blob) onRecognize(blob);
-      }, "image/png");
-    }, 900);
+  const send = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !hasInk || disabled) return;
+    canvas.toBlob((blob) => {
+      if (blob) onRecognize(blob);
+    }, "image/png");
   };
 
   const clear = () => {
@@ -131,6 +129,13 @@ export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
           className="flex-1 rounded-full bg-[#8ECAE6] py-2 text-sm font-bold text-gray-900 shadow hover:bg-[#7bb8d4] disabled:opacity-50"
         >
           Annuler
+        </button>
+        <button
+          onClick={send}
+          disabled={disabled || !hasInk}
+          className="flex-1 rounded-full bg-[#4CAF50] py-2 text-sm font-bold text-white shadow hover:bg-[#43a047] disabled:opacity-50"
+        >
+          Envoyer
         </button>
       </div>
     </div>

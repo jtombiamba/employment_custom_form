@@ -294,6 +294,8 @@ test("child draws on the handwriting pad and gets recognition", async ({ page })
   await kidPage.mouse.move(box.x + 120, box.y + 20, { steps: 10 });
   await kidPage.mouse.up();
 
+  await kidPage.getByRole("button", { name: "Envoyer" }).click();
+
   await expect(kidPage.getByText("J'ai lu : « 8 »")).toBeVisible({ timeout: 5000 });
 
   await expect(kidPage.getByText("Combien font 4 + 4 ?")).toBeVisible({ timeout: 5000 });
