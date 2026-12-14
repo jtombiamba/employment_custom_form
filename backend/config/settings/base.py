@@ -104,6 +104,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Media files (RustFS via django-storages)
 RUSTFS_ENDPOINT = os.getenv("RUSTFS_ENDPOINT", "http://rustfs:9000")
+RUSTFS_PUBLIC_ENDPOINT = os.getenv("RUSTFS_PUBLIC_ENDPOINT", "")
 RUSTFS_ACCESS_KEY = os.getenv("RUSTFS_ACCESS_KEY", "minioadmin")
 RUSTFS_SECRET_KEY = os.getenv("RUSTFS_SECRET_KEY", "minioadmin")
 RUSTFS_BUCKET = os.getenv("RUSTFS_BUCKET", "form-pdfs")
@@ -111,7 +112,7 @@ RUSTFS_USE_SSL = os.getenv("RUSTFS_USE_SSL", "False") == "True"
 
 STORAGES = {
     "default": {
-        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "BACKEND": "config.storage.RustFSStorage",
         "OPTIONS": {
             "endpoint_url": RUSTFS_ENDPOINT,
             "access_key": RUSTFS_ACCESS_KEY,
@@ -122,7 +123,7 @@ STORAGES = {
         },
     },
     "audio": {
-        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "BACKEND": "config.storage.RustFSStorage",
         "OPTIONS": {
             "endpoint_url": RUSTFS_ENDPOINT,
             "access_key": RUSTFS_ACCESS_KEY,

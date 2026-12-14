@@ -74,6 +74,7 @@ Celery services from starting before PostgreSQL is ready.
 | `RUSTFS_SECRET_KEY` | RustFS secret key |
 | `RUSTFS_BUCKET` | RustFS bucket name |
 | `RUSTFS_USE_SSL` | Whether to use SSL for RustFS |
+| `RUSTFS_PUBLIC_ENDPOINT` | Public endpoint for browser-facing presigned URLs (empty = internal endpoint) |
 | `EMAIL_HOST` | SMTP host |
 | `EMAIL_PORT` | SMTP port |
 | `EMAIL_HOST_USER` | SMTP username |

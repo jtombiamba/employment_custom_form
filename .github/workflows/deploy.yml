@@ -43,6 +43,7 @@ jobs:
           ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }}
           RUSTFS_ACCESS_KEY=${{ secrets.RUSTFS_ACCESS_KEY }}
           RUSTFS_SECRET_KEY=${{ secrets.RUSTFS_SECRET_KEY }}
+          RUSTFS_PUBLIC_ENDPOINT=${{ secrets.RUSTFS_PUBLIC_ENDPOINT }}
           RUSTFS_BUCKET=${{ secrets.RUSTFS_BUCKET }}
           RUSTFS_USE_SSL=${{ secrets.RUSTFS_USE_SSL }}
           EMAIL_HOST=${{ secrets.EMAIL_HOST }}
