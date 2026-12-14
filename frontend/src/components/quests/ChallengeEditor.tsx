@@ -8,6 +8,7 @@ import type {
   RecognitionMode,
 } from "../../types/quests";
 import { CHALLENGE_SUBJECT_LABELS, INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
+import { OptionsEditor } from "./OptionsEditor";
 
 interface ChallengeEditorProps {
   challenge: Challenge;
@@ -202,42 +203,13 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
         </div>
 
         {inputType === "multiple_choice" && (
-          <div>
-            <p className="text-sm font-medium text-gray-700">Réponses proposées</p>
-            <div className="mt-2 space-y-2">
-              {options.map((option, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={option.label}
-                    onChange={(e) => updateOption(index, { label: e.target.value })}
-                    placeholder="Libellé"
-                    className={inputClass}
-                    aria-label={`Option ${index + 1}`}
-                  />
-                  <input
-                    type="text"
-                    value={option.icon}
-                    onChange={(e) => updateOption(index, { icon: e.target.value })}
-                    placeholder="☀️"
-                    className="mt-1 w-16 rounded-md border border-gray-300 px-2 py-2 text-sm"
-                  />
-                  <button
-                    onClick={() => removeOption(index)}
-                    className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <button
-                onClick={addOption}
-                className="rounded-md border border-amber-300 px-2 py-1 text-xs text-amber-700 hover:bg-amber-50"
-              >
-                + Ajouter une réponse
-              </button>
-            </div>
-          </div>
+          <OptionsEditor
+            options={options}
+            inputClass={inputClass}
+            onAdd={addOption}
+            onUpdate={updateOption}
+            onRemove={removeOption}
+          />
         )}
 
         <div className="grid grid-cols-2 gap-3">
