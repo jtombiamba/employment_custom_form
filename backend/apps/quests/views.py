@@ -181,6 +181,7 @@ class QuestVersionCreateView(APIView):
                         audio_url="",
                         hint_text=challenge.hint_text,
                         hint_audio_url="",
+                        show_letter_boxes=challenge.show_letter_boxes,
                         expected_answer=challenge.expected_answer,
                         accepted_aliases=list(challenge.accepted_aliases),
                         recognition_mode=challenge.recognition_mode,

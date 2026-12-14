@@ -33,6 +33,7 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "audio_url",
             "hint_text",
             "hint_audio_url",
+            "show_letter_boxes",
             "expected_answer",
             "accepted_aliases",
             "recognition_mode",
@@ -59,6 +60,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             "audio_url",
             "hint_text",
             "hint_audio_url",
+            "show_letter_boxes",
             "expected_answer",
             "accepted_aliases",
             "recognition_mode",
@@ -66,6 +68,31 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             "options",
         )
         read_only_fields = ("id", "quest_version_id")
+
+    def validate(self, attrs):
+        if attrs.get("input_type") == "dictee":
+            display_text = (attrs.get("display_text") or "").strip()
+            spoken_text = (attrs.get("spoken_text") or "").strip()
+
+            if not spoken_text and not display_text:
+                raise serializers.ValidationError(
+                    "Une dictée doit avoir un texte dicté."
+                )
+
+            if not spoken_text:
+                spoken_text = display_text
+            if not display_text:
+                display_text = spoken_text
+            if display_text != spoken_text:
+                raise serializers.ValidationError(
+                    "Pour une dictée, le texte affiché et le texte lu "
+                    "doivent être identiques."
+                )
+
+            attrs["display_text"] = display_text
+            attrs["spoken_text"] = spoken_text
+            attrs.setdefault("recognition_mode", "word_text")
+        return attrs
 
     def create(self, validated_data):
         options_data = validated_data.pop("options", [])

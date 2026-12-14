@@ -47,6 +47,7 @@ class PublicQuestView(APIView):
                         "audio_url": c.audio_url,
                         "hint_text": c.hint_text,
                         "hint_audio_url": c.hint_audio_url,
+                        "show_letter_boxes": c.show_letter_boxes,
                         "points": c.points,
                         "options": [
                             {
@@ -109,7 +110,7 @@ class PublicAttemptSubmitView(APIView):
         transcribed_text = None
         answer = serializer.validated_data["answer"]
 
-        if challenge.input_type == "handwriting_pad":
+        if challenge.input_type in ("handwriting_pad", "dictee"):
             image = request.FILES.get("image")
             if image is None:
                 raise ValidationError("Une image manuscrite est requise.")

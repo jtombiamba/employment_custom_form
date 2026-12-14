@@ -72,6 +72,53 @@ class TestChallengeCRUD:
         assert resp.status_code == 201
         assert resp.data["accepted_aliases"] == ["8", "huit"]
 
+    def test_create_dictee_challenge(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {
+                "subject": "reading",
+                "topic": "orthographe",
+                "input_type": "dictee",
+                "display_text": "la pomme",
+                "spoken_text": "la pomme",
+                "expected_answer": "la pomme",
+                "show_letter_boxes": True,
+                "recognition_mode": "word_text",
+                "points": 20,
+            },
+            format="json",
+        )
+        assert resp.status_code == 201
+        assert resp.data["input_type"] == "dictee"
+        assert resp.data["show_letter_boxes"] is True
+        assert resp.data["display_text"] == "la pomme"
+        assert resp.data["spoken_text"] == "la pomme"
+
+    def test_dictee_requires_matching_texts(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {
+                "input_type": "dictee",
+                "display_text": "la pomme",
+                "spoken_text": "la poire",
+            },
+            format="json",
+        )
+        assert resp.status_code == 400
+
+    def test_dictee_fills_missing_text(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {
+                "input_type": "dictee",
+                "spoken_text": "la pomme",
+            },
+            format="json",
+        )
+        assert resp.status_code == 201
+        assert resp.data["display_text"] == "la pomme"
+        assert resp.data["recognition_mode"] == "word_text"
+
     def test_update_challenge_replaces_options(self, auth_client, quest, version):
         challenge = Challenge.objects.create(
             quest_version=version, order_index=0, input_type="multiple_choice"

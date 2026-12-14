@@ -108,6 +108,7 @@ class Challenge(UUIDMixin, TimestampMixin):
         ("handwriting_pad", "Ardoise d'écriture"),
         ("number_pad", "Clavier numérique"),
         ("multiple_choice", "Choix multiple"),
+        ("dictee", "Dictée"),
     )
 
     RECOGNITION_MODE_CHOICES = (
@@ -133,6 +134,7 @@ class Challenge(UUIDMixin, TimestampMixin):
     audio_url = models.CharField(max_length=255, blank=True, default="")
     hint_text = models.TextField(blank=True, default="")
     hint_audio_url = models.CharField(max_length=255, blank=True, default="")
+    show_letter_boxes = models.BooleanField(default=False)
     expected_answer = models.CharField(max_length=255, blank=True, default="")
     accepted_aliases = models.JSONField(default=list, blank=True)
     recognition_mode = models.CharField(
