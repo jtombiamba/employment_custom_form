@@ -233,9 +233,11 @@ export function QuestPlayer() {
               </div>
             </div>
 
-            <p className="mb-4 text-2xl font-bold leading-snug text-gray-900">
-              {challenge.display_text}
-            </p>
+            {challenge.input_type !== "dictee" && (
+              <p className="mb-4 text-2xl font-bold leading-snug text-gray-900">
+                {challenge.display_text}
+              </p>
+            )}
 
             {challenge.input_type === "multiple_choice" ? (
               <ChoiceGrid
@@ -245,8 +247,12 @@ export function QuestPlayer() {
                 onSubmit={() => selectedValue && handleSubmit(selectedValue)}
                 disabled={isSubmitting}
               />
-            ) : challenge.input_type === "handwriting_pad" ? (
-              <HandwritingPad disabled={isSubmitting} onRecognize={handleRecognize} />
+            ) : challenge.input_type === "handwriting_pad" || challenge.input_type === "dictee" ? (
+              <HandwritingPad
+                disabled={isSubmitting}
+                onRecognize={handleRecognize}
+                letterBoxText={challenge.show_letter_boxes ? challenge.display_text : undefined}
+              />
             ) : (
               <NumberPad
                 value={numberValue}

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 interface HandwritingPadProps {
   disabled?: boolean;
   onRecognize: (imageBlob: Blob) => void;
+  letterBoxText?: string;
 }
 
-export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
+export function HandwritingPad({ disabled, onRecognize, letterBoxText }: HandwritingPadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const undoStackRef = useRef<string[]>([]);
@@ -104,8 +105,29 @@ export function HandwritingPad({ disabled, onRecognize }: HandwritingPadProps) {
     if (undoStackRef.current.length === 0) setHasInk(false);
   };
 
+  const words = letterBoxText?.split(" ").filter(Boolean) ?? [];
+
   return (
     <div className="space-y-3">
+      {words.length > 0 && (
+        <div
+          data-testid="letter-boxes"
+          className="flex flex-wrap items-end justify-center gap-x-3 gap-y-1"
+          aria-label="Cases d'écriture"
+        >
+          {words.map((word, wordIndex) => (
+            <div key={`${word}-${wordIndex}`} className="flex items-end gap-1">
+              {Array.from(word).map((char, charIndex) => (
+                <span
+                  key={`${char}-${charIndex}`}
+                  data-testid="letter-box"
+                  className="inline-block h-10 w-8 rounded-md border-2 border-[#8ECAE6] bg-white shadow-sm"
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       <canvas
         ref={canvasRef}
         data-testid="handwriting-pad"

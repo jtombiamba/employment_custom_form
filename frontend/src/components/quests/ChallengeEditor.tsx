@@ -8,6 +8,7 @@ import type {
   RecognitionMode,
 } from "../../types/quests";
 import { CHALLENGE_SUBJECT_LABELS, INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
+import { ChallengeTextFields } from "./ChallengeTextFields";
 import { OptionsEditor } from "./OptionsEditor";
 
 interface ChallengeEditorProps {
@@ -39,6 +40,7 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
   const [displayText, setDisplayText] = useState(challenge.display_text);
   const [spokenText, setSpokenText] = useState(challenge.spoken_text);
   const [hintText, setHintText] = useState(challenge.hint_text);
+  const [showLetterBoxes, setShowLetterBoxes] = useState(challenge.show_letter_boxes);
   const [expectedAnswer, setExpectedAnswer] = useState(challenge.expected_answer);
   const [aliases, setAliases] = useState(challenge.accepted_aliases.join(", "));
   const [recognitionMode, setRecognitionMode] = useState<RecognitionMode>(
@@ -54,6 +56,7 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
     setDisplayText(challenge.display_text);
     setSpokenText(challenge.spoken_text);
     setHintText(challenge.hint_text);
+    setShowLetterBoxes(challenge.show_letter_boxes);
     setExpectedAnswer(challenge.expected_answer);
     setAliases(challenge.accepted_aliases.join(", "));
     setRecognitionMode(challenge.recognition_mode);
@@ -61,20 +64,23 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
     setOptions(challenge.options);
   }, [challenge]);
 
+  const isDictee = inputType === "dictee";
+
   const handleSave = () => {
     const payload: ChallengePayload = {
       subject,
       topic,
       input_type: inputType,
-      display_text: displayText,
+      display_text: isDictee ? spokenText : displayText,
       spoken_text: spokenText,
       hint_text: hintText,
+      show_letter_boxes: isDictee ? showLetterBoxes : false,
       expected_answer: expectedAnswer,
       accepted_aliases: aliases
         .split(",")
         .map((a) => a.trim())
         .filter(Boolean),
-      recognition_mode: recognitionMode,
+      recognition_mode: isDictee ? "word_text" : recognitionMode,
       points,
       options: inputType === "multiple_choice" ? options : [],
     };
@@ -160,33 +166,16 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
           />
         </div>
 
-        <div>
-          <label htmlFor="ch-display" className="block text-sm font-medium text-gray-700">
-            Énoncé (affiché)
-          </label>
-          <textarea
-            id="ch-display"
-            value={displayText}
-            onChange={(e) => setDisplayText(e.target.value)}
-            placeholder="Ex. 14 - 6 = ?"
-            rows={2}
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="ch-spoken" className="block text-sm font-medium text-gray-700">
-            Énoncé (lu à voix haute)
-          </label>
-          <textarea
-            id="ch-spoken"
-            value={spokenText}
-            onChange={(e) => setSpokenText(e.target.value)}
-            placeholder="Ex. Quatorze moins six égale quoi ?"
-            rows={2}
-            className={inputClass}
-          />
-        </div>
+        <ChallengeTextFields
+          inputType={inputType}
+          displayText={displayText}
+          spokenText={spokenText}
+          showLetterBoxes={showLetterBoxes}
+          inputClass={inputClass}
+          onDisplayTextChange={setDisplayText}
+          onSpokenTextChange={setSpokenText}
+          onShowLetterBoxesChange={setShowLetterBoxes}
+        />
 
         <div>
           <label htmlFor="ch-hint" className="block text-sm font-medium text-gray-700">
@@ -222,7 +211,13 @@ export function ChallengeEditor({ challenge, onUpdate, onClose }: ChallengeEdito
               type="text"
               value={expectedAnswer}
               onChange={(e) => setExpectedAnswer(e.target.value)}
-              placeholder={inputType === "multiple_choice" ? "opt_b" : "8"}
+              placeholder={
+                inputType === "multiple_choice"
+                  ? "opt_b"
+                  : inputType === "dictee"
+                    ? "la pomme"
+                    : "8"
+              }
               className={inputClass}
             />
           </div>

@@ -67,7 +67,7 @@ export const SUBJECT_LABELS: Record<QuestSubject, string> = {
 export const GRADE_ORDER: QuestGrade[] = ["CP", "CE1", "CE2", "CM1"];
 export const SUBJECT_ORDER: QuestSubject[] = ["math", "reading", "mixed"];
 
-export type ChallengeInputType = "handwriting_pad" | "number_pad" | "multiple_choice";
+export type ChallengeInputType = "handwriting_pad" | "number_pad" | "multiple_choice" | "dictee";
 export type ChallengeSubject = "math" | "reading";
 export type RecognitionMode = "numeric_digit" | "word_text" | "option";
 
@@ -91,6 +91,7 @@ export interface Challenge {
   audio_url: string;
   hint_text: string;
   hint_audio_url: string;
+  show_letter_boxes: boolean;
   expected_answer: string;
   accepted_aliases: string[];
   recognition_mode: RecognitionMode;
@@ -105,6 +106,7 @@ export interface ChallengePayload {
   display_text?: string;
   spoken_text?: string;
   hint_text?: string;
+  show_letter_boxes?: boolean;
   expected_answer?: string;
   accepted_aliases?: string[];
   recognition_mode?: RecognitionMode;
@@ -116,12 +118,14 @@ export const INPUT_TYPE_LABELS: Record<ChallengeInputType, string> = {
   handwriting_pad: "Ardoise d'écriture",
   number_pad: "Clavier numérique",
   multiple_choice: "Choix multiple",
+  dictee: "Dictée",
 };
 
 export const INPUT_TYPE_ORDER: ChallengeInputType[] = [
   "multiple_choice",
   "number_pad",
   "handwriting_pad",
+  "dictee",
 ];
 
 export const CHALLENGE_SUBJECT_LABELS: Record<ChallengeSubject, string> = {
@@ -148,6 +152,7 @@ export interface PublicChallenge {
   audio_url: string;
   hint_text: string;
   hint_audio_url: string;
+  show_letter_boxes: boolean;
   points: number;
   options: PublicChallengeOption[];
 }

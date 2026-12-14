@@ -7,17 +7,24 @@ import type {
   QuestVersion,
 } from "../types/quests";
 
+export function defaultRecognitionMode(type: ChallengeInputType) {
+  if (type === "multiple_choice") return "option";
+  if (type === "dictee") return "word_text";
+  return "numeric_digit";
+}
+
 export function defaultChallengePayload(type: ChallengeInputType): ChallengePayload {
   return {
-    subject: "math",
+    subject: type === "dictee" ? "reading" : "math",
     topic: "",
     input_type: type,
     display_text: "",
     spoken_text: "",
     hint_text: "",
+    show_letter_boxes: false,
     expected_answer: "",
     accepted_aliases: [],
-    recognition_mode: type === "multiple_choice" ? "option" : "numeric_digit",
+    recognition_mode: defaultRecognitionMode(type),
     points: 15,
     options: [],
   };
@@ -58,7 +65,7 @@ export const useQuestBuilderStore = create<QuestBuilderState>((set) => ({
         id: id || crypto.randomUUID(),
         quest_version_id: state.currentVersion?.id || "",
         order_index: state.challenges.length,
-        subject: "math",
+        subject: type === "dictee" ? "reading" : "math",
         topic: "",
         input_type: type,
         display_text: "",
@@ -66,11 +73,12 @@ export const useQuestBuilderStore = create<QuestBuilderState>((set) => ({
         audio_url: "",
         hint_text: "",
         hint_audio_url: "",
+        show_letter_boxes: false,
         expected_answer: "",
         accepted_aliases: [],
-        recognition_mode: type === "multiple_choice" ? "option" : "numeric_digit",
+        recognition_mode: defaultRecognitionMode(type),
         points: 15,
-        options: type === "multiple_choice" ? [] : [],
+        options: [],
       };
       return { challenges: [...state.challenges, newChallenge], isDirty: true };
     }),
