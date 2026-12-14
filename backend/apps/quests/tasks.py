@@ -61,6 +61,19 @@ def generate_challenge_audio(challenge_id):
 
     for field, value in updates.items():
         setattr(challenge, field, value)
+        logger.info(
+            "Celery task storing field=%s length=%d value=%r",
+            field,
+            len(value),
+            value[:120],
+        )
+        if len(value) > 255:
+            logger.error(
+                "Celery task field too long field=%s length=%d value=%r",
+                field,
+                len(value),
+                value,
+            )
     challenge.save(update_fields=list(updates))
     logger.info(
         "Celery task succeeded name=generate_challenge_audio challenge_id=%s %s",
