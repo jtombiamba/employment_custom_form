@@ -154,6 +154,7 @@ class QwenTTSProvider:
                         "voice": settings.QWEN_TTS_VOICE,
                         "language_type": settings.QWEN_TTS_LANGUAGE,
                     },
+                    "parameters": {"rate": settings.QWEN_TTS_RATE},
                 },
                 cast_to=HttpxBinaryResponseContent,
             )

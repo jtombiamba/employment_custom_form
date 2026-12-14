@@ -155,6 +155,7 @@ def test_qwen_vision_request_shape():
     QWEN_TTS_MODEL="qwen3-tts-flash",
     QWEN_TTS_VOICE="Cherry",
     QWEN_TTS_LANGUAGE="French",
+    QWEN_TTS_RATE=0.85,
 )
 def test_qwen_tts_request_shape():
     client = FakeOpenAI(
@@ -177,6 +178,7 @@ def test_qwen_tts_request_shape():
         "voice": "Cherry",
         "language_type": "French",
     }
+    assert call["body"]["parameters"] == {"rate": 0.85}
     assert call["cast_to"] is not None
     assert downloaded == ["http://fake/audio.wav"]
 

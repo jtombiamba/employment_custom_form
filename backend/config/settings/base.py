@@ -257,6 +257,7 @@ QWEN_TTS_BASE_URL = os.getenv(
 QWEN_TTS_MODEL = os.getenv("QWEN_TTS_MODEL", "qwen3-tts-flash")
 QWEN_TTS_VOICE = os.getenv("QWEN_TTS_VOICE", "Cherry")
 QWEN_TTS_LANGUAGE = os.getenv("QWEN_TTS_LANGUAGE", "French")
+QWEN_TTS_RATE = float(os.getenv("QWEN_TTS_RATE", "1.0"))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_BASE_URL = os.getenv(
