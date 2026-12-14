@@ -106,6 +106,17 @@ class TestChallengeCRUD:
         )
         assert resp.status_code == 400
 
+    def test_dictee_allows_empty_create_then_edit(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {"input_type": "dictee"},
+            format="json",
+        )
+        assert resp.status_code == 201
+        assert resp.data["display_text"] == ""
+        assert resp.data["spoken_text"] == ""
+        assert resp.data["recognition_mode"] == "word_text"
+
     def test_dictee_fills_missing_text(self, auth_client, quest, version):
         resp = auth_client.post(
             challenge_url(quest, version),

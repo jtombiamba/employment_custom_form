@@ -74,11 +74,6 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             display_text = (attrs.get("display_text") or "").strip()
             spoken_text = (attrs.get("spoken_text") or "").strip()
 
-            if not spoken_text and not display_text:
-                raise serializers.ValidationError(
-                    "Une dictée doit avoir un texte dicté."
-                )
-
             if not spoken_text:
                 spoken_text = display_text
             if not display_text:
