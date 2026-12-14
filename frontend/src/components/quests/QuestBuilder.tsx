@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import type { DragEndEvent } from "@dnd-kit/core";
+import { arrayMove } from "@dnd-kit/sortable";
 import {
   createChallenge,
   createVersion,
@@ -9,6 +11,7 @@ import {
   listChallenges,
   listVersions,
   publishVersion,
+  reorderChallenges,
   updateChallenge,
 } from "../../api/quests";
 import type {
@@ -17,13 +20,12 @@ import type {
   ChallengePayload,
   QuestVersion,
 } from "../../types/quests";
-import { INPUT_TYPE_LABELS, INPUT_TYPE_ORDER } from "../../types/quests";
-import { useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
+import { defaultChallengePayload, useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
+import { ChallengeCreationPanel } from "./ChallengeCreationPanel";
 import { ChallengeEditor } from "./ChallengeEditor";
 import { ChallengeList } from "./ChallengeList";
-import { MagicBuilder } from "./MagicBuilder";
 import { QuestBuilderToolbar } from "./QuestBuilderToolbar";
 import { ShareModal } from "./ShareModal";
 
@@ -48,6 +50,7 @@ export function QuestBuilder() {
     setChallenges,
     addChallenge: storeAddChallenge,
     removeChallenge: storeRemoveChallenge,
+    reorderChallenges: storeReorderChallenges,
     selectChallenge,
   } = useQuestBuilderStore();
 
@@ -102,19 +105,11 @@ export function QuestBuilder() {
     storeAddChallenge(type, optimisticId);
     selectChallenge(optimisticId);
     try {
-      const challenge = await createChallenge(questId, currentVersion.id, {
-        subject: "math",
-        topic: "",
-        input_type: type,
-        display_text: "",
-        spoken_text: "",
-        hint_text: "",
-        expected_answer: "",
-        accepted_aliases: [],
-        recognition_mode: type === "multiple_choice" ? "option" : "numeric_digit",
-        points: 15,
-        options: [],
-      });
+      const challenge = await createChallenge(
+        questId,
+        currentVersion.id,
+        defaultChallengePayload(type),
+      );
       setChallenges(
         useQuestBuilderStore
           .getState()
@@ -148,6 +143,31 @@ export function QuestBuilder() {
       if (selectedChallengeId === id) selectChallenge(null);
       success("Défi supprimé");
     } catch (err) {
+      showError(extractApiError(err).message);
+    }
+  };
+
+  const handleDragEnd = async ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id || !questId || !currentVersion) return;
+
+    const oldIndex = challenges.findIndex((c) => c.id === active.id);
+    const newIndex = challenges.findIndex((c) => c.id === over.id);
+    const reordered = arrayMove(challenges, oldIndex, newIndex).map((c, idx) => ({
+      ...c,
+      order_index: idx,
+    }));
+
+    setChallenges(reordered);
+    storeReorderChallenges(oldIndex, newIndex);
+
+    try {
+      await reorderChallenges(
+        questId,
+        currentVersion.id,
+        reordered.map((c) => c.id),
+      );
+    } catch (err) {
+      setChallenges(challenges);
       showError(extractApiError(err).message);
     }
   };
@@ -238,28 +258,12 @@ export function QuestBuilder() {
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
         <div className="flex-1 space-y-4">
           {isEditable && (
-            <MagicBuilder
+            <ChallengeCreationPanel
               defaultGrade={quest.target_grade}
-              isEnabled={isEditable}
+              onAddChallenge={handleAddChallenge}
               onGenerated={handleGenerated}
-              onError={(msg) => showError(msg)}
+              onError={showError}
             />
-          )}
-          {isEditable && (
-            <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-              <p className="mb-2 text-sm font-medium text-gray-700">Ajouter un défi :</p>
-              <div className="flex flex-wrap gap-2">
-                {INPUT_TYPE_ORDER.map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => handleAddChallenge(type)}
-                    className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100"
-                  >
-                    + {INPUT_TYPE_LABELS[type]}
-                  </button>
-                ))}
-              </div>
-            </div>
           )}
 
           <ChallengeList
@@ -268,6 +272,7 @@ export function QuestBuilder() {
             isEditable={isEditable}
             onSelect={selectChallenge}
             onDelete={handleDeleteChallenge}
+            onDragEnd={handleDragEnd}
           />
         </div>
 
