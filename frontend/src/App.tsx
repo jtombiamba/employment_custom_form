@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "./stores/useAuthStore";
 import { ToastProvider } from "./components/shared/Toast";
 import { AuthPage } from "./components/auth/AuthPage";
+import { ProtectedRoute } from "./components/auth/ProtectedRoute";
+import { PublicRoute } from "./components/auth/PublicRoute";
 import { ManagerDashboard } from "./components/dashboard/ManagerDashboard";
 import { FormBuilderPage } from "./components/builder/FormBuilderPage";
 import { ResponsesPage } from "./components/responses/ResponsesPage";
@@ -12,18 +14,6 @@ import { QuestDashboard } from "./components/quests/QuestDashboard";
 import { QuestBuilder } from "./components/quests/QuestBuilder";
 import { QuestPlayer } from "./components/quests/QuestPlayer";
 import { Report } from "./components/quests/Report";
-
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  if (!isAuthenticated) return <Navigate to="/auth" replace />;
-  return <>{children}</>;
-}
-
-function PublicRoute({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
-  return <>{children}</>;
-}
 
 export default function App() {
   const checkAuth = useAuthStore((s) => s.checkAuth);
