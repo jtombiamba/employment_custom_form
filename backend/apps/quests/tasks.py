@@ -3,14 +3,14 @@ import logging
 from celery import shared_task
 
 from .models import Challenge
-from .services.audio_storage import audio_url, store_audio
+from .services.audio_storage import store_audio
 from .services.tts import TTSSynthesisError, synthesize
 
 logger = logging.getLogger(__name__)
 
 
 def _synthesize_and_store(text, key):
-    """Synthesize ``text`` and store it under ``key``, returning its public URL.
+    """Synthesize ``text`` and store it under ``key``, returning the key.
 
     Returns an empty string when there is no text or TTS is unavailable so the
     frontend can fall back to browser ``speechSynthesis``.
@@ -23,7 +23,7 @@ def _synthesize_and_store(text, key):
         logger.info("Celery task skipped key=%s reason=tts_unavailable", key)
         return ""
     store_audio(key, audio)
-    return audio_url(key)
+    return key
 
 
 @shared_task
@@ -33,6 +33,9 @@ def generate_challenge_audio(challenge_id):
     When no real TTS provider is configured (mock), synthesis is skipped and
     ``audio_url`` / ``hint_audio_url`` are left empty so the frontend falls
     back to browser ``speechSynthesis``.
+
+    The stored values are bucket keys (``tts/{version}/{challenge}.mp3``), not
+    full URLs; they are resolved to presigned URLs when the quest is served.
     """
     logger.info(
         "Celery task started name=generate_challenge_audio challenge_id=%s",

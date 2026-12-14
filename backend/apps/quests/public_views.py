@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Attempt, Challenge, Playthrough, QuestVersion
+from .services.audio_storage import audio_url
 from .services.grading import grade_answer
 from .services.recognize import HandwritingRecognitionError, recognize
 
@@ -44,9 +45,11 @@ class PublicQuestView(APIView):
                         "input_type": c.input_type,
                         "display_text": c.display_text,
                         "spoken_text": c.spoken_text,
-                        "audio_url": c.audio_url,
+                        "audio_url": audio_url(c.audio_url) if c.audio_url else "",
                         "hint_text": c.hint_text,
-                        "hint_audio_url": c.hint_audio_url,
+                        "hint_audio_url": (
+                            audio_url(c.hint_audio_url) if c.hint_audio_url else ""
+                        ),
                         "show_letter_boxes": c.show_letter_boxes,
                         "points": c.points,
                         "options": [

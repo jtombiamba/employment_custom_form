@@ -61,6 +61,28 @@ class TestPublicQuest:
     def test_unknown_pin_returns_404(self, api_client):
         assert api_client.get("/api/public/quests/000000/").status_code == 404
 
+    def test_audio_key_is_resolved_to_url(self, api_client, published_version):
+        challenge = published_version.challenges.first()
+        challenge.audio_url = f"tts/{published_version.id}/{challenge.id}.mp3"
+        challenge.hint_audio_url = f"tts/{published_version.id}/{challenge.id}-hint.mp3"
+        challenge.save(update_fields=["audio_url", "hint_audio_url"])
+
+        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        served = resp.data["challenges"][0]
+
+        assert served["audio_url"].endswith(
+            f"/tts/{published_version.id}/{challenge.id}.mp3"
+        )
+        assert served["hint_audio_url"].endswith(
+            f"/tts/{published_version.id}/{challenge.id}-hint.mp3"
+        )
+
+    def test_empty_audio_key_stays_empty(self, api_client, published_version):
+        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        challenge = resp.data["challenges"][0]
+        assert challenge["audio_url"] == ""
+        assert challenge["hint_audio_url"] == ""
+
 
 @pytest.mark.django_db
 class TestPublicPlaythrough:

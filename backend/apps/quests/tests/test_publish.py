@@ -66,7 +66,7 @@ class TestPublishQuest:
 
         challenge = version.challenges.first()
         challenge.refresh_from_db()
-        assert challenge.audio_url.startswith("/media/tts/")
+        assert challenge.audio_url == f"tts/{version.id}/{challenge.id}.mp3"
 
         path = os.path.join(
             "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}.mp3"
@@ -86,7 +86,7 @@ class TestPublishQuest:
 
         challenge = version.challenges.first()
         challenge.refresh_from_db()
-        assert challenge.hint_audio_url.startswith("/media/tts/")
+        assert challenge.hint_audio_url == f"tts/{version.id}/{challenge.id}-hint.mp3"
 
         path = os.path.join(
             "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}-hint.mp3"
