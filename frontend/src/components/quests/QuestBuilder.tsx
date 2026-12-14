@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   createChallenge,
   createVersion,
@@ -22,7 +22,9 @@ import { useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { ChallengeEditor } from "./ChallengeEditor";
+import { ChallengeList } from "./ChallengeList";
 import { MagicBuilder } from "./MagicBuilder";
+import { QuestBuilderToolbar } from "./QuestBuilderToolbar";
 import { ShareModal } from "./ShareModal";
 
 const VERSION_STATUS_LABELS: Record<string, string> = {
@@ -218,73 +220,20 @@ export function QuestBuilder() {
 
   return (
     <div className="min-h-screen bg-amber-50">
-      <header className="border-b border-amber-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate("/quests")}
-              className="rounded p-1 text-gray-400 hover:bg-amber-50 hover:text-gray-600"
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 19l-7-7m0 0l7-7m0 0l-7 7"
-                />
-              </svg>
-            </button>
-            <div>
-              <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{quest.title}</h1>
-              <p className="text-xs text-gray-500">
-                Version {currentVersion.version_number} ·{" "}
-                {VERSION_STATUS_LABELS[currentVersion.status] ?? currentVersion.status}
-                {isSaving && <span className="ml-2 text-[#FF8C7A]">Enregistrement…</span>}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {isEditable && challenges.length > 0 && (
-              <button
-                onClick={handlePublish}
-                disabled={isSaving}
-                className="rounded-full bg-[#FF8C7A] px-3 py-1.5 text-sm font-semibold text-white shadow hover:bg-[#f57b68] disabled:opacity-50"
-              >
-                Publier
-              </button>
-            )}
-            {currentVersion.status === "published" && (
-              <button
-                onClick={handleCreateVersion}
-                disabled={isSaving}
-                className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-              >
-                + Nouvelle version
-              </button>
-            )}
-            <Link
-              to={`/quests/${quest.id}/report`}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              📊 Rapport
-            </Link>
-            {liveVersion?.share_pin && (
-              <Link
-                to={`/play/${liveVersion.share_pin}`}
-                className="rounded-full bg-[#8ECAE6] px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-[#7bb8d4]"
-              >
-                🎮 Jouer
-              </Link>
-            )}
-            <Link
-              to="/quests"
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Retour
-            </Link>
-          </div>
-        </div>
-      </header>
+      <QuestBuilderToolbar
+        title={quest.title}
+        versionNumber={currentVersion.version_number}
+        statusLabel={VERSION_STATUS_LABELS[currentVersion.status] ?? currentVersion.status}
+        isSaving={isSaving}
+        isEditable={isEditable}
+        hasChallenges={challenges.length > 0}
+        isPublished={currentVersion.status === "published"}
+        livePin={liveVersion?.share_pin ?? null}
+        questId={quest.id}
+        onBack={() => navigate("/quests")}
+        onPublish={handlePublish}
+        onCreateVersion={handleCreateVersion}
+      />
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
         <div className="flex-1 space-y-4">
@@ -313,50 +262,13 @@ export function QuestBuilder() {
             </div>
           )}
 
-          {challenges.length === 0 ? (
-            <div className="rounded-2xl border-2 border-dashed border-amber-200 p-12 text-center text-gray-500">
-              <p>Aucun défi pour le moment.</p>
-              <p className="mt-1 text-sm">Ajoutez un défi ci-dessus pour commencer.</p>
-            </div>
-          ) : (
-            <ul className="space-y-3">
-              {challenges.map((challenge) => (
-                <li
-                  key={challenge.id}
-                  className={`flex items-center justify-between rounded-2xl border bg-white p-4 shadow-sm ${
-                    challenge.id === selectedChallengeId
-                      ? "border-[#FF8C7A] ring-2 ring-[#FF8C7A]/30"
-                      : "border-amber-200"
-                  }`}
-                >
-                  <button
-                    onClick={() => selectChallenge(challenge.id)}
-                    className="flex-1 text-left"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-gray-400">
-                        #{challenge.order_index + 1}
-                      </span>
-                      <span className="rounded-full bg-[#8ECAE6] px-2 py-0.5 text-xs font-bold text-gray-800">
-                        {INPUT_TYPE_LABELS[challenge.input_type]}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm font-medium text-gray-900">
-                      {challenge.display_text || "(Défi sans énoncé)"}
-                    </p>
-                  </button>
-                  {isEditable && (
-                    <button
-                      onClick={() => handleDeleteChallenge(challenge.id)}
-                      className="ml-3 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
-                    >
-                      Supprimer
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <ChallengeList
+            challenges={challenges}
+            selectedChallengeId={selectedChallengeId}
+            isEditable={isEditable}
+            onSelect={selectChallenge}
+            onDelete={handleDeleteChallenge}
+          />
         </div>
 
         {selectedChallenge && isEditable && (
