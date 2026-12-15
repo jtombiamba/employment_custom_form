@@ -50,7 +50,6 @@ export function QuestBuilder() {
     setChallenges,
     addChallenge: storeAddChallenge,
     removeChallenge: storeRemoveChallenge,
-    reorderChallenges: storeReorderChallenges,
     selectChallenge,
   } = useQuestBuilderStore();
 
@@ -158,7 +157,6 @@ export function QuestBuilder() {
     }));
 
     setChallenges(reordered);
-    storeReorderChallenges(oldIndex, newIndex);
 
     try {
       await reorderChallenges(

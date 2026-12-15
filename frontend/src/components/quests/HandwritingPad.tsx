@@ -22,7 +22,7 @@ export function HandwritingPad({ disabled, onRecognize, letterBoxText }: Handwri
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.scale(dpr, dpr);
-      ctx.lineWidth = 10;
+      ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.strokeStyle = "#2b2b2b";

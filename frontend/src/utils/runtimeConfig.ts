@@ -1,5 +1,5 @@
 const runtimeConfig = window.__RUNTIME_CONFIG__ || {
-  API_BASE_URL: import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api",
+  API_BASE_URL: import.meta.env.VITE_API_BASE_URL || "/api",
   MEDIA_CDN_URL: import.meta.env.VITE_MEDIA_CDN_URL || "",
   NARRATION_TIMEOUT_MS: Number(import.meta.env.VITE_NARRATION_TIMEOUT_MS) || undefined,
 };

@@ -32,6 +32,63 @@ This starts:
 - **Celery Beat** — scheduled tasks (token expiry cleanup)
 - **Frontend** — Nginx serving the Vite-built React app
 
+## Testing from a remote device (ngrok)
+
+To exercise the production request path (same-origin `/api` through the reverse
+proxy) from a phone or an external browser, expose the **frontend** rather than
+the backend:
+
+```bash
+ngrok http 3000   # or :80, whichever the frontend nginx is published on
+```
+
+Then open the ngrok URL in the remote browser and keep `VITE_API_BASE_URL=/api`
+(the default). The frontend's nginx proxies `location /api` to `backend:8000`, so
+API calls and cookie/session handling stay same-origin — no CORS or `SameSite`
+issues.
+
+Exposing the backend directly via ngrok and setting `VITE_API_BASE_URL` to the
+ngrok host works for anonymous `/public/` endpoints, but it breaks the
+refresh-token cookie across origins and requires CORS configuration, so prefer
+the frontend proxy.
+
+### Audio under ngrok (avoid `blocked_by_orb`)
+
+TTS narration is served as an S3 **presigned URL** whose host is
+`RUSTFS_PUBLIC_ENDPOINT`. If that host differs from the frontend's origin, the
+browser's `<audio>` request is cross-origin, and ngrok's free-tier
+"browser warning" interstitial (`ERR_NGROK_6024`) answers it with HTML that
+Chrome then blocks via ORB (`net::ERR_BLOCKED_BY_ORB`).
+
+Fix it by making audio same-origin with the frontend:
+
+1. The frontend nginx already proxies the bucket path — `location /form-pdfs/`
+   → `rustfs:9000` (see `frontend/nginx.conf`).
+2. Point `RUSTFS_PUBLIC_ENDPOINT` at the **same** origin the frontend is served
+   from, i.e. your ngrok URL:
+
+   ```env
+   RUSTFS_PUBLIC_ENDPOINT=https://<your-ngrok-dev-domain>.ngrok-free.dev
+   ```
+
+3. Use one tunnel and (ideally) a stable dev domain so the hostname — and the
+   7-day "Visit" cookie — survive restarts:
+
+   ```bash
+   ngrok http 3000 --url https://<your-ngrok-dev-domain>.ngrok-free.dev
+   ```
+
+4. Rebuild the frontend image after changing `nginx.conf`:
+
+   ```bash
+   docker compose -f infra/docker-compose.dev.yml build frontend
+   ```
+
+Open the ngrok URL once and click **Visit**. The page, API calls, and audio now
+share one origin, so ngrok's cookie covers them all. Only `GET` requests with a
+browser `User-Agent` trigger the warning; `POST` calls and non-browser clients
+are never intercepted.
+
 ## Backend Entrypoint
 
 The backend image uses [`backend/entrypoint.sh`](../backend/entrypoint.sh) as its

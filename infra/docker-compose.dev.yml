@@ -103,6 +103,9 @@ services:
       dockerfile: Dockerfile
     depends_on:
       - backend
+      - rustfs
+    environment:
+      VITE_API_BASE_URL: /api
     ports:
       - "3000:80"
 

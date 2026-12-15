@@ -50,7 +50,7 @@ class Quest(UUIDMixin, TimestampMixin):
 
     class Meta:
         db_table = "quests"
-        ordering = ["-updated_at"]  # noqa: RUF012
+        ordering = ["-created_at"]  # noqa: RUF012
 
     def __str__(self):
         return self.title

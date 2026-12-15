@@ -43,7 +43,6 @@ export function FormBuilderPage() {
     addQuestion: storeAddQuestion,
     updateQuestion: storeUpdateQuestion,
     removeQuestion: storeRemoveQuestion,
-    reorderQuestions: storeReorderQuestions,
     selectQuestion,
   } = useFormBuilderStore();
 
@@ -178,7 +177,6 @@ export function FormBuilderPage() {
     setQuestions(newQuestions);
 
     try {
-      storeReorderQuestions(oldIndex, newIndex);
       await reorderQuestions(
         formId,
         currentVersion.id,

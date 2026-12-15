@@ -102,8 +102,11 @@ export function QuestPlayer() {
       setMascotMood("cheer");
       const isLast = nextStatuses.every((s) => s !== "pending");
       if (isLast) {
-        const done = await completePlaythrough(playthroughId!);
-        setCompletion(done);
+        setTimeout(() => {
+          completePlaythrough(playthroughId!)
+            .then((done) => setCompletion(done))
+            .catch((err) => setError(extractApiError(err).message));
+        }, 3000); // Wait for 3 seconds before showing the completion view
       } else {
         setTimeout(() => {
           setSelectedValue(null);
@@ -112,7 +115,7 @@ export function QuestPlayer() {
           setFeedback(null);
           setMascotMood("idle");
           setCurrentIndex((i) => i + 1);
-        }, 1200);
+        }, 3000); // Wait for 3 seconds before moving to the next challenge
       }
     } else {
       setMascotMood("idle");
