@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -29,10 +30,14 @@ class FormListCreateView(generics.ListCreateAPIView):
         return FormSerializer
 
     def get_queryset(self):
-        return Form.objects.filter(
-            owner_id=self.request.user.id,
-            is_archived=False,
-        ).select_related("owner")
+        return (
+            Form.objects.filter(
+                owner_id=self.request.user.id,
+                is_archived=False,
+            )
+            .annotate(versions_count=Count("versions"))
+            .prefetch_related("versions__questions__choices")
+        )
 
 
 class FormDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -42,7 +47,11 @@ class FormDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_url_kwarg = "id"
 
     def get_queryset(self):
-        return Form.objects.filter(owner_id=self.request.user.id)
+        return (
+            Form.objects.filter(owner_id=self.request.user.id)
+            .annotate(versions_count=Count("versions"))
+            .prefetch_related("versions__questions__choices")
+        )
 
     def get_serializer_class(self):
         if self.request.method in ("PUT", "PATCH"):
@@ -59,9 +68,9 @@ class FormVersionListView(generics.ListAPIView):
     serializer_class = FormVersionSerializer
 
     def get_queryset(self):
-        return FormVersion.objects.filter(form_id=self.kwargs["form_id"]).order_by(
-            "-version_number"
-        )
+        return FormVersion.objects.filter(
+            form_id=self.kwargs["form_id"]
+        ).prefetch_related("questions__choices")
 
 
 class FormVersionCreateView(APIView):
@@ -81,7 +90,11 @@ class FormVersionDetailView(generics.RetrieveAPIView):
     lookup_url_kwarg = "version_id"
 
     def get_queryset(self):
-        return FormVersion.objects.filter(form_id=self.kwargs["form_id"])
+        return (
+            FormVersion.objects.filter(form_id=self.kwargs["form_id"])
+            .select_related("form")
+            .prefetch_related("questions__choices")
+        )
 
 
 class FormVersionValidateView(APIView):
@@ -89,13 +102,15 @@ class FormVersionValidateView(APIView):
 
     def post(self, request, form_id, version_id):
         version = generics.get_object_or_404(
-            FormVersion, id=version_id, form_id=form_id
+            FormVersion.objects.prefetch_related("questions__choices"),
+            id=version_id,
+            form_id=form_id,
         )
         if version.status != "draft":
             raise PermissionDenied("Only draft versions can be validated.")
 
         # Build schema snapshot
-        questions = version.questions.all().prefetch_related("choices")
+        questions = version.questions.all()
         snapshot = {
             "questions": [
                 {
@@ -135,7 +150,9 @@ class FormVersionUnvalidateView(APIView):
 
     def post(self, request, form_id, version_id):
         version = generics.get_object_or_404(
-            FormVersion, id=version_id, form_id=form_id
+            FormVersion.objects.prefetch_related("questions__choices"),
+            id=version_id,
+            form_id=form_id,
         )
         if version.status == "published":
             raise PermissionDenied("Published versions cannot be reopened.")
@@ -186,9 +203,11 @@ class QuestionDetailView(generics.RetrieveUpdateDestroyAPIView):
         return QuestionSerializer
 
     def get_queryset(self):
-        return Question.objects.filter(
-            form_version_id=self.kwargs["version_id"]
-        ).prefetch_related("choices")
+        return (
+            Question.objects.filter(form_version_id=self.kwargs["version_id"])
+            .select_related("form_version__form")
+            .prefetch_related("choices")
+        )
 
 
 class QuestionReorderView(APIView):
