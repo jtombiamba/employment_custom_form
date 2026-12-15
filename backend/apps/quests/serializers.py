@@ -173,12 +173,13 @@ class QuestSerializer(serializers.ModelSerializer):
         )
 
     def get_versions_count(self, obj):
-        return obj.versions.count()
+        count = getattr(obj, "versions_count", None)
+        return count if count is not None else obj.versions.count()
 
     def get_latest_version(self, obj):
-        latest = obj.versions.first()
-        if latest:
-            return QuestVersionSerializer(latest).data
+        versions = list(obj.versions.all())
+        if versions:
+            return QuestVersionSerializer(versions[0]).data
         return None
 
 

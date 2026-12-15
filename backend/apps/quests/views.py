@@ -1,4 +1,5 @@
 from django.db import models, transaction
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -30,7 +31,11 @@ class QuestListCreateView(generics.ListCreateAPIView):
         return QuestSerializer
 
     def get_queryset(self):
-        return Quest.objects.filter(owner_id=self.request.user.id, is_archived=False)
+        return (
+            Quest.objects.filter(owner_id=self.request.user.id, is_archived=False)
+            .annotate(versions_count=Count("versions"))
+            .prefetch_related("versions__challenges__options")
+        )
 
 
 class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -40,7 +45,11 @@ class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_url_kwarg = "id"
 
     def get_queryset(self):
-        return Quest.objects.filter(owner_id=self.request.user.id)
+        return (
+            Quest.objects.filter(owner_id=self.request.user.id)
+            .annotate(versions_count=Count("versions"))
+            .prefetch_related("versions__challenges__options")
+        )
 
     def get_serializer_class(self):
         if self.request.method in ("PUT", "PATCH"):
@@ -148,7 +157,7 @@ class QuestVersionListView(generics.ListAPIView):
         return QuestVersion.objects.filter(
             quest_id=self.kwargs["quest_id"],
             quest__owner_id=self.request.user.id,
-        )
+        ).prefetch_related("challenges__options")
 
 
 class QuestVersionCreateView(APIView):
@@ -196,6 +205,9 @@ class QuestVersionCreateView(APIView):
                             icon=option.icon,
                         )
 
+        version = QuestVersion.objects.prefetch_related("challenges__options").get(
+            id=version.id
+        )
         return Response(
             QuestVersionSerializer(version).data, status=status.HTTP_201_CREATED
         )
@@ -208,9 +220,13 @@ class QuestVersionDetailView(generics.RetrieveAPIView):
     lookup_url_kwarg = "version_id"
 
     def get_queryset(self):
-        return QuestVersion.objects.filter(
-            quest_id=self.kwargs["quest_id"],
-            quest__owner_id=self.request.user.id,
+        return (
+            QuestVersion.objects.filter(
+                quest_id=self.kwargs["quest_id"],
+                quest__owner_id=self.request.user.id,
+            )
+            .select_related("quest")
+            .prefetch_related("challenges__options")
         )
 
 
@@ -221,7 +237,9 @@ class QuestVersionPublishView(APIView):
 
     def post(self, request, quest_id, version_id):
         version = generics.get_object_or_404(
-            QuestVersion,
+            QuestVersion.objects.select_related("quest").prefetch_related(
+                "challenges__options"
+            ),
             id=version_id,
             quest_id=quest_id,
             quest__owner_id=request.user.id,
@@ -295,11 +313,15 @@ class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
         return ChallengeSerializer
 
     def get_queryset(self):
-        return Challenge.objects.filter(
-            quest_version_id=self.kwargs["version_id"],
-            quest_version__quest_id=self.kwargs["quest_id"],
-            quest_version__quest__owner_id=self.request.user.id,
-        ).prefetch_related("options")
+        return (
+            Challenge.objects.filter(
+                quest_version_id=self.kwargs["version_id"],
+                quest_version__quest_id=self.kwargs["quest_id"],
+                quest_version__quest__owner_id=self.request.user.id,
+            )
+            .select_related("quest_version__quest")
+            .prefetch_related("options")
+        )
 
 
 class ChallengeReorderView(APIView):
