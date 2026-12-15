@@ -28,7 +28,9 @@ class SendFormView(APIView):
 
     def post(self, request, form_id, version_id):
         version = generics.get_object_or_404(
-            FormVersion, id=version_id, form_id=form_id
+            FormVersion.objects.select_related("form"),
+            id=version_id,
+            form_id=form_id,
         )
         if version.status != "validated":
             raise PermissionDenied("Only validated versions can be sent.")
@@ -149,7 +151,7 @@ class PublicSubmitView(APIView):
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         try:
             interview_token = IntervieweeToken.objects.select_related(
-                "form_send__form_version"
+                "form_send__form_version__form"
             ).get(token_hash=token_hash)
         except IntervieweeToken.DoesNotExist:
             raise NotFound("Invalid invitation link.")
@@ -231,7 +233,11 @@ class PublicMyResponseView(APIView):
         if interview_token.status != "completed":
             raise PermissionDenied("No submitted response found.")
 
-        response = interview_token.responses.first()
+        response = (
+            interview_token.responses.select_related("interview_token")
+            .prefetch_related("answers__question")
+            .first()
+        )
         if not response:
             raise NotFound("No response data found.")
 

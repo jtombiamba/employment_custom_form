@@ -64,7 +64,9 @@ class ManagerResponsePDFView(APIView):
         form = generics.get_object_or_404(Form, id=form_id, owner_id=request.user.id)
         version = generics.get_object_or_404(FormVersion, id=version_id, form=form)
         response_obj = generics.get_object_or_404(
-            Response, id=response_id, interview_token__form_send__form_version=version
+            Response.objects.select_related("interview_token"),
+            id=response_id,
+            interview_token__form_send__form_version=version,
         )
 
         pdf_html = _generate_pdf_html(response_obj, form.title, version.version_number)
@@ -95,7 +97,9 @@ class PublicResponsePDFView(APIView):
         if interview_token.status != "completed":
             raise PermissionDenied("No submitted response found.")
 
-        response_obj = interview_token.responses.first()
+        response_obj = interview_token.responses.select_related(
+            "interview_token"
+        ).first()
         if not response_obj:
             raise NotFound("No response data found.")
 
