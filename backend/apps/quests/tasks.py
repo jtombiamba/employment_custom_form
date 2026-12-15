@@ -87,16 +87,17 @@ def generate_challenge_audio(challenge_id):
 def generate_quest_audio(version_id):
     """Synthesize narration for every challenge in a quest version."""
     challenges = Challenge.objects.filter(quest_version_id=version_id)
+    challenge_count = challenges.count()
     logger.info(
         "Celery task started name=generate_quest_audio version_id=%s challenges=%s",
         version_id,
-        challenges.count(),
+        challenge_count,
     )
     for challenge in challenges:
         generate_challenge_audio(challenge.id)
     logger.info(
         "Celery task succeeded name=generate_quest_audio version_id=%s challenges=%s",
         version_id,
-        challenges.count(),
+        challenge_count,
     )
-    return f"Generated audio for {challenges.count()} challenges"
+    return f"Generated audio for {challenge_count} challenges"
