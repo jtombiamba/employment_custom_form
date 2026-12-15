@@ -2,9 +2,9 @@ import logging
 
 from celery import shared_task
 
-from .models import Challenge
-from .services.audio_storage import store_audio
-from .services.tts import TTSSynthesisError, synthesize
+from apps.quests.models import Challenge
+from apps.quests.services.audio_storage import store_audio
+from apps.quests.services.tts import TTSSynthesisError, synthesize
 
 logger = logging.getLogger(__name__)
 

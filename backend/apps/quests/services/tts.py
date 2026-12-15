@@ -3,9 +3,9 @@
 import logging
 import time
 
-from .providers import get_provider, provider_name
-from .providers.base import TTSSynthesisError
-from .transcoding import wav_to_mp3
+from apps.quests.services.providers import get_provider, provider_name
+from apps.quests.services.providers.base import TTSSynthesisError
+from apps.quests.services.transcoding import wav_to_mp3
 
 __all__ = ["TTSSynthesisError", "synthesize", "tts_available"]
 

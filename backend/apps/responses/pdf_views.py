@@ -9,8 +9,7 @@ from rest_framework.views import APIView
 from weasyprint import HTML
 
 from apps.forms.models import Form, FormVersion
-
-from .models import IntervieweeToken, Response
+from apps.responses.models import IntervieweeToken, Response
 
 
 def _generate_pdf_html(

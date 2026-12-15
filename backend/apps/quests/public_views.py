@@ -5,10 +5,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Attempt, Challenge, Playthrough, QuestVersion
-from .services.audio_storage import audio_url
-from .services.grading import grade_answer
-from .services.recognize import HandwritingRecognitionError, recognize
+from apps.quests.models import Attempt, Challenge, Playthrough, QuestVersion
+from apps.quests.services.audio_storage import audio_url
+from apps.quests.services.grading import grade_answer
+from apps.quests.services.recognize import HandwritingRecognitionError, recognize
 
 
 class PlaythroughCreateSerializer(serializers.Serializer):

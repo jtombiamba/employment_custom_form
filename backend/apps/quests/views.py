@@ -7,9 +7,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
-from .permissions import IsDraftVersion, IsQuestOwner
-from .serializers import (
+from apps.quests.models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
+from apps.quests.permissions import IsDraftVersion, IsQuestOwner
+from apps.quests.serializers import (
     ChallengeReorderSerializer,
     ChallengeSerializer,
     ChallengeWriteSerializer,
@@ -19,7 +19,7 @@ from .serializers import (
     QuestUpdateSerializer,
     QuestVersionSerializer,
 )
-from .services.ai import generate_challenges
+from apps.quests.services.ai import generate_challenges
 
 
 class QuestListCreateView(generics.ListCreateAPIView):
@@ -263,7 +263,7 @@ class QuestVersionPublishView(APIView):
             quest.published_at = version.published_at
             quest.save(update_fields=["status", "published_at"])
 
-        from .tasks import generate_quest_audio
+        from apps.quests.tasks import generate_quest_audio
 
         generate_quest_audio.delay(str(version.id))
 

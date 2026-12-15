@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Choice, Form, FormVersion, Question
+from apps.forms.models import Choice, Form, FormVersion, Question
 
 
 class ChoiceSerializer(serializers.ModelSerializer):

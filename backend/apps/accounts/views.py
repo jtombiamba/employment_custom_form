@@ -10,8 +10,12 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .authentication import CookieJWTAuthentication
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from apps.accounts.authentication import CookieJWTAuthentication
+from apps.accounts.serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 

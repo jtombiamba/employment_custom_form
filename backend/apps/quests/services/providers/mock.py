@@ -2,7 +2,7 @@
 
 import logging
 
-from .base import TTSSynthesisError
+from apps.quests.services.providers.base import TTSSynthesisError
 
 logger = logging.getLogger(__name__)
 

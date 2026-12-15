@@ -10,8 +10,12 @@ import openai
 from django.conf import settings
 from openai._legacy_response import HttpxBinaryResponseContent
 
-from ._clients import qwen_client, qwen_tts_client
-from .base import HandwritingRecognitionError, QuestGenerationError, TTSSynthesisError
+from apps.quests.services.providers._clients import qwen_client, qwen_tts_client
+from apps.quests.services.providers.base import (
+    HandwritingRecognitionError,
+    QuestGenerationError,
+    TTSSynthesisError,
+)
 
 logger = logging.getLogger(__name__)
 

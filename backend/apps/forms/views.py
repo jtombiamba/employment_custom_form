@@ -7,9 +7,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Form, FormVersion, Question
-from .permissions import IsFormOwner, IsVersionDraftOrOwner
-from .serializers import (
+from apps.forms.models import Form, FormVersion, Question
+from apps.forms.permissions import IsFormOwner, IsVersionDraftOrOwner
+from apps.forms.serializers import (
     FormCreateSerializer,
     FormSerializer,
     FormUpdateSerializer,

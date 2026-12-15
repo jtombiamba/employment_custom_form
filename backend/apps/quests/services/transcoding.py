@@ -4,7 +4,7 @@ import logging
 import shutil
 import subprocess
 
-from .providers.base import TTSSynthesisError
+from apps.quests.services.providers.base import TTSSynthesisError
 
 logger = logging.getLogger(__name__)
 

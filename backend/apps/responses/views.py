@@ -11,9 +11,8 @@ from rest_framework.response import Response as DRFResponse
 from rest_framework.views import APIView
 
 from apps.forms.models import Form, FormVersion
-
-from .models import Answer, FormSend, IntervieweeToken, Response
-from .serializers import (
+from apps.responses.models import Answer, FormSend, IntervieweeToken, Response
+from apps.responses.serializers import (
     ResponseDetailSerializer,
     ResponseSerializer,
     ResponseSubmitSerializer,
@@ -60,7 +59,7 @@ class SendFormView(APIView):
                 tokens.append((token, raw_token))
 
             # Enqueue email tasks
-            from .tasks import send_invitation_emails
+            from apps.responses.tasks import send_invitation_emails
 
             send_invitation_emails.delay(
                 [
@@ -199,7 +198,7 @@ class PublicSubmitView(APIView):
             interview_token.save()
 
         # Enqueue notification email to manager
-        from .tasks import send_manager_notification
+        from apps.responses.tasks import send_manager_notification
 
         send_manager_notification.delay(
             {

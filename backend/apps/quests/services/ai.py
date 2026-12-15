@@ -3,8 +3,8 @@
 import logging
 import time
 
-from .providers import get_provider, provider_name
-from .providers.base import QuestGenerationError
+from apps.quests.services.providers import get_provider, provider_name
+from apps.quests.services.providers.base import QuestGenerationError
 
 __all__ = ["QuestGenerationError", "generate_challenges"]
 

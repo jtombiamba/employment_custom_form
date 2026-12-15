@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Challenge, ChallengeOption, Quest, QuestVersion
+from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 
 
 class ChallengeOptionSerializer(serializers.ModelSerializer):

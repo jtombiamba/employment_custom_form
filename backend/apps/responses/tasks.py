@@ -5,7 +5,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from .models import IntervieweeToken
+from apps.responses.models import IntervieweeToken
 
 
 @shared_task

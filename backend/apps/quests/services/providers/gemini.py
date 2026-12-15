@@ -8,8 +8,11 @@ import time
 import openai
 from django.conf import settings
 
-from ._clients import gemini_client
-from .base import HandwritingRecognitionError, QuestGenerationError
+from apps.quests.services.providers._clients import gemini_client
+from apps.quests.services.providers.base import (
+    HandwritingRecognitionError,
+    QuestGenerationError,
+)
 
 logger = logging.getLogger(__name__)
 

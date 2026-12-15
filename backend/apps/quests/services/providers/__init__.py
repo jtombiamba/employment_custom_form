@@ -9,9 +9,20 @@ import logging
 
 from django.conf import settings
 
-from .gemini import GeminiTextProvider, GeminiVisionProvider
-from .mock import MockTextProvider, MockTTSProvider, MockVisionProvider
-from .qwen import QwenTextProvider, QwenTTSProvider, QwenVisionProvider
+from apps.quests.services.providers.gemini import (
+    GeminiTextProvider,
+    GeminiVisionProvider,
+)
+from apps.quests.services.providers.mock import (
+    MockTextProvider,
+    MockTTSProvider,
+    MockVisionProvider,
+)
+from apps.quests.services.providers.qwen import (
+    QwenTextProvider,
+    QwenTTSProvider,
+    QwenVisionProvider,
+)
 
 logger = logging.getLogger(__name__)
 

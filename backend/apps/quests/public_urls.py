@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import public_views
+from apps.quests import public_views
 
 urlpatterns = [
     path(

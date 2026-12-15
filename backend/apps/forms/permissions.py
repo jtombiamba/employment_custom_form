@@ -1,6 +1,6 @@
 from rest_framework import permissions
 
-from .models import Form, FormVersion, Question
+from apps.forms.models import Form, FormVersion, Question
 
 
 class IsFormOwner(permissions.BasePermission):

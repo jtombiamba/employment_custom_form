@@ -1,9 +1,8 @@
 from django.urls import path
 
+from apps.forms import views
 from apps.responses import pdf_views
 from apps.responses import views as responses_views
-
-from . import views
 
 urlpatterns = [
     # Forms
