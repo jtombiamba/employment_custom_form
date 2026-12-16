@@ -115,3 +115,27 @@ class TestHandwritingRecognition:
             format="json",
         )
         assert resp.status_code == 400
+
+    def test_handwriting_unavailable_returns_503(
+        self, api_client, handwriting_version, monkeypatch
+    ):
+        from apps.quests.services.providers.base import VisionUnavailable
+
+        pin = handwriting_version.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        playthrough_id = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        ).data["playthrough_id"]
+
+        def unavailable(*args, **kwargs):
+            raise VisionUnavailable("Service d'IA indisponible")
+
+        monkeypatch.setattr("apps.quests.public_views.recognize", unavailable)
+
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/attempts/",
+            data={"challenge_id": challenges[0]["id"], "image": make_png()},
+            format="multipart",
+        )
+        assert resp.status_code == 503
+        assert resp.data["code"] == "AI_UNAVAILABLE"

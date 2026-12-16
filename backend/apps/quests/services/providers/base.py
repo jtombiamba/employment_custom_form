@@ -19,6 +19,10 @@ class HandwritingRecognitionError(AIProviderError):
     """Raised when handwriting recognition fails."""
 
 
+class VisionUnavailable(HandwritingRecognitionError):
+    """Raised when vision AI is unavailable (e.g. circuit open) — answer can be skipped."""
+
+
 class TTSSynthesisError(AIProviderError):
     """Raised when TTS synthesis fails or is unavailable."""
 

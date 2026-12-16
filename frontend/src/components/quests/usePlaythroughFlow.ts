@@ -100,7 +100,12 @@ export function usePlaythroughFlow(deps: PlaythroughFlowDeps) {
     try {
       await processResult(await action());
     } catch (err) {
-      setFeedback(extractApiError(err).message);
+      const apiError = extractApiError(err);
+      setFeedback(
+        apiError.code === "AI_UNAVAILABLE"
+          ? "Le service d'IA est indisponible. Tu peux passer cette question."
+          : apiError.message,
+      );
       setMascotMood("idle");
     } finally {
       setIsSubmitting(false);

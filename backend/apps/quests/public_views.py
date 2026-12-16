@@ -1,5 +1,5 @@
 from django.utils import timezone
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -8,7 +8,11 @@ from rest_framework.views import APIView
 from apps.quests.models import Attempt, Challenge, Playthrough, QuestVersion
 from apps.quests.services.audio_storage import audio_url
 from apps.quests.services.grading import grade_answer
-from apps.quests.services.recognize import HandwritingRecognitionError, recognize
+from apps.quests.services.recognize import (
+    HandwritingRecognitionError,
+    VisionUnavailable,
+    recognize,
+)
 
 
 class PlaythroughCreateSerializer(serializers.Serializer):
@@ -126,6 +130,11 @@ class PublicAttemptSubmitView(APIView):
                     image.read(),
                     recognition_mode=challenge.recognition_mode,
                     expected_answer=challenge.expected_answer,
+                )
+            except VisionUnavailable as exc:
+                return Response(
+                    {"detail": str(exc), "code": "AI_UNAVAILABLE"},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
             except HandwritingRecognitionError as exc:
                 raise ValidationError(str(exc))

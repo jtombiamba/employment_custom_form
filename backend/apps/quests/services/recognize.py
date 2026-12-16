@@ -7,6 +7,7 @@ from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import (
     CircuitOpenError,
     HandwritingRecognitionError,
+    VisionUnavailable,
 )
 from apps.quests.services.providers.breaker import get_breaker
 
@@ -44,8 +45,9 @@ def recognize(image_bytes, *, recognition_mode, expected_answer):
         logger.warning(
             "AI vision request blocked by open circuit provider=%s", provider
         )
-        raise HandwritingRecognitionError(
-            "Service d'IA temporairement indisponible."
+        raise VisionUnavailable(
+            "Le service d'IA est temporairement indisponible. "
+            "Tu peux passer cette question."
         ) from exc
     except HandwritingRecognitionError:
         logger.exception(

@@ -2,6 +2,7 @@ import axios from "axios";
 
 interface ApiError {
   message: string;
+  code?: string;
   source?: string;
   requestId?: string;
 }
@@ -11,6 +12,7 @@ export function extractApiError(err: unknown): ApiError {
     const data = err.response.data;
     return {
       message: data.message || data.error || data.detail || "An unexpected error occurred",
+      code: data.code,
       source: data.source,
       requestId: data.request_id,
     };
