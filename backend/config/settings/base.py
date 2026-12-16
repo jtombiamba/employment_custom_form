@@ -246,6 +246,19 @@ AI_TEXT_PROVIDER = os.getenv("AI_TEXT_PROVIDER", "")
 AI_VISION_PROVIDER = os.getenv("AI_VISION_PROVIDER", "")
 AI_TTS_PROVIDER = os.getenv("AI_TTS_PROVIDER", "")
 
+# Circuit breaker (per-capability, in-memory)
+AI_CIRCUIT_BREAKER_ENABLED = os.getenv("AI_CIRCUIT_BREAKER_ENABLED", "True") == "True"
+AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD = int(
+    os.getenv("AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD", "5")
+)
+AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS = int(
+    os.getenv("AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS", "60")
+)
+# Behavior when the breaker is open: "fail" (report error / retry) or "skip".
+AI_CIRCUIT_OPEN_ACTION_TEXT = os.getenv("AI_CIRCUIT_OPEN_ACTION_TEXT", "fail")
+AI_CIRCUIT_OPEN_ACTION_VISION = os.getenv("AI_CIRCUIT_OPEN_ACTION_VISION", "fail")
+AI_CIRCUIT_OPEN_ACTION_TTS = os.getenv("AI_CIRCUIT_OPEN_ACTION_TTS", "fail")
+
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv(
     "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"

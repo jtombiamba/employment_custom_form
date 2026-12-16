@@ -4,7 +4,8 @@ import logging
 import time
 
 from apps.quests.services.providers import get_provider, provider_name
-from apps.quests.services.providers.base import QuestGenerationError
+from apps.quests.services.providers.base import CircuitOpenError, QuestGenerationError
+from apps.quests.services.providers.breaker import get_breaker
 
 __all__ = ["QuestGenerationError", "generate_challenges"]
 
@@ -23,9 +24,22 @@ def generate_challenges(*, grade, subject, topic, count):
     )
     start = time.monotonic()
     try:
-        challenges = get_provider("text").generate_challenges(
-            grade=grade, subject=subject, topic=topic, count=count
-        )
+        breaker = get_breaker("text", provider)
+        if breaker is None:
+            challenges = get_provider("text").generate_challenges(
+                grade=grade, subject=subject, topic=topic, count=count
+            )
+        else:
+            challenges = breaker.call(
+                get_provider("text").generate_challenges,
+                grade=grade,
+                subject=subject,
+                topic=topic,
+                count=count,
+            )
+    except CircuitOpenError as exc:
+        logger.warning("AI text request blocked by open circuit provider=%s", provider)
+        raise QuestGenerationError("Service d'IA temporairement indisponible.") from exc
     except QuestGenerationError:
         logger.exception(
             "AI text request failed provider=%s grade=%s subject=%s topic=%s count=%s",

@@ -27,6 +27,10 @@ class TTSUnavailable(TTSSynthesisError):
     """Raised when TTS is not configured (mock) and should be skipped, not retried."""
 
 
+class CircuitOpenError(AIProviderError):
+    """Raised when the circuit breaker is open and the provider call is skipped."""
+
+
 class TextProvider(Protocol):
     """Generates quest challenges from a natural-language request."""
 

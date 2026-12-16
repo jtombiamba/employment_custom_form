@@ -3,8 +3,15 @@
 import logging
 import time
 
+from django.conf import settings
+
 from apps.quests.services.providers import get_provider, provider_name
-from apps.quests.services.providers.base import TTSSynthesisError, TTSUnavailable
+from apps.quests.services.providers.base import (
+    CircuitOpenError,
+    TTSSynthesisError,
+    TTSUnavailable,
+)
+from apps.quests.services.providers.breaker import get_breaker
 from apps.quests.services.transcoding import wav_to_mp3
 
 __all__ = ["TTSSynthesisError", "TTSUnavailable", "synthesize", "tts_available"]
@@ -29,8 +36,17 @@ def synthesize(text):
     logger.info("AI tts request provider=%s text_length=%s", provider, len(text))
     start = time.monotonic()
     try:
-        audio = get_provider("tts").synthesize(text)
+        breaker = get_breaker("tts", provider)
+        if breaker is None:
+            audio = get_provider("tts").synthesize(text)
+        else:
+            audio = breaker.call(get_provider("tts").synthesize, text)
         audio = wav_to_mp3(audio)
+    except CircuitOpenError as exc:
+        logger.warning("AI tts request blocked by open circuit provider=%s", provider)
+        if settings.AI_CIRCUIT_OPEN_ACTION_TTS == "skip":
+            raise TTSUnavailable("TTS indisponible (circuit ouvert)") from exc
+        raise TTSSynthesisError("TTS indisponible (circuit ouvert)") from exc
     except TTSSynthesisError:
         logger.exception(
             "AI tts request failed provider=%s text_length=%s",
