@@ -1,0 +1,95 @@
+"""Durable job lifecycle helpers: enqueue, dispatch, and execute."""
+
+import logging
+import random
+from datetime import timedelta
+
+from django.utils import timezone
+
+from apps.jobs.handlers import get_handler
+from apps.jobs.models import Job
+
+logger = logging.getLogger(__name__)
+
+BACKOFF_BASE_SECONDS = 2
+BACKOFF_CAP_SECONDS = 3600
+DISPATCH_BATCH_SIZE = 100
+STUCK_TIMEOUT_SECONDS = 30 * 60
+
+
+def enqueue(name, payload=None, *, dedupe_key=None, max_attempts=5, run_at=None):
+    """Create a pending job row. Call within the caller's transaction."""
+    return Job.objects.create(
+        name=name,
+        payload=payload or {},
+        dedupe_key=dedupe_key,
+        max_attempts=max_attempts,
+        run_at=run_at or timezone.now(),
+    )
+
+
+def backoff_delay(attempts):
+    """Exponential backoff (seconds) with jitter, capped at an hour."""
+    seconds = min(BACKOFF_BASE_SECONDS * (2**attempts), BACKOFF_CAP_SECONDS)
+    return seconds + random.uniform(0, seconds * 0.2)
+
+
+def due_job_ids(limit=DISPATCH_BATCH_SIZE):
+    """Return the ids of pending jobs whose ``run_at`` is now or in the past."""
+    now = timezone.now()
+    return list(
+        Job.objects.filter(status="pending", run_at__lte=now)
+        .order_by("created_at")
+        .values_list("id", flat=True)[:limit]
+    )
+
+
+def run_job(job_id):
+    """Claim and execute a single pending job.
+
+    Returns the job, or ``None`` if it was already claimed or missing.
+    Failures are rescheduled with backoff or dead-lettered; they are never
+    re-raised so Celery treats the dispatch as successful and the database
+    drives retries.
+    """
+    now = timezone.now()
+    claimed = Job.objects.filter(id=job_id, status="pending").update(
+        status="processing", locked_at=now
+    )
+    if not claimed:
+        return None
+    job = Job.objects.get(id=job_id)
+
+    try:
+        get_handler(job.name)(**job.payload)
+    except Exception as exc:
+        logger.exception("Job failed job_id=%s name=%s", job.id, job.name)
+        _mark_failure(job, exc)
+        return job
+
+    job.status = "succeeded"
+    job.save(update_fields=["status", "updated_at"])
+    logger.info("Job succeeded job_id=%s name=%s", job.id, job.name)
+    return job
+
+
+def reap_stuck_jobs(timeout_seconds=STUCK_TIMEOUT_SECONDS):
+    """Reset ``processing`` jobs stuck beyond ``timeout_seconds`` back to pending."""
+    cutoff = timezone.now() - timedelta(seconds=timeout_seconds)
+    count = Job.objects.filter(status="processing", locked_at__lt=cutoff).update(
+        status="pending", locked_at=None
+    )
+    if count:
+        logger.warning("Reaped %d stuck jobs", count)
+    return count
+
+
+def _mark_failure(job, exc):
+    job.attempts += 1
+    job.last_error = str(exc)[:2000]
+    if job.attempts >= job.max_attempts:
+        job.status = "dead"
+    else:
+        job.status = "pending"
+        job.run_at = timezone.now() + timedelta(seconds=backoff_delay(job.attempts))
+    job.save(update_fields=["attempts", "last_error", "status", "run_at", "updated_at"])
