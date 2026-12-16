@@ -4,10 +4,10 @@ import logging
 import time
 
 from apps.quests.services.providers import get_provider, provider_name
-from apps.quests.services.providers.base import TTSSynthesisError
+from apps.quests.services.providers.base import TTSSynthesisError, TTSUnavailable
 from apps.quests.services.transcoding import wav_to_mp3
 
-__all__ = ["TTSSynthesisError", "synthesize", "tts_available"]
+__all__ = ["TTSSynthesisError", "TTSUnavailable", "synthesize", "tts_available"]
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ def synthesize(text):
             provider,
             len(text),
         )
-        raise TTSSynthesisError("TTS indisponible (mode mock)")
+        raise TTSUnavailable("TTS indisponible (mode mock)")
     logger.info("AI tts request provider=%s text_length=%s", provider, len(text))
     start = time.monotonic()
     try:

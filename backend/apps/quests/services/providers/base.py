@@ -23,6 +23,10 @@ class TTSSynthesisError(AIProviderError):
     """Raised when TTS synthesis fails or is unavailable."""
 
 
+class TTSUnavailable(TTSSynthesisError):
+    """Raised when TTS is not configured (mock) and should be skipped, not retried."""
+
+
 class TextProvider(Protocol):
     """Generates quest challenges from a natural-language request."""
 

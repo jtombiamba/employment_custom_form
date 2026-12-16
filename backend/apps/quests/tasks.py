@@ -3,7 +3,7 @@ import logging
 from apps.jobs.handlers import register
 from apps.quests.models import Challenge
 from apps.quests.services.audio_storage import store_audio
-from apps.quests.services.tts import TTSSynthesisError, synthesize
+from apps.quests.services.tts import TTSUnavailable, synthesize
 
 logger = logging.getLogger(__name__)
 
@@ -11,14 +11,16 @@ logger = logging.getLogger(__name__)
 def _synthesize_and_store(text, key):
     """Synthesize ``text`` and store it under ``key``, returning the key.
 
-    Returns an empty string when there is no text or TTS is unavailable so the
-    frontend can fall back to browser ``speechSynthesis``.
+    Returns an empty string when there is no text or TTS is unconfigured
+    (mock) so the frontend can fall back to browser ``speechSynthesis``.
+    Transient provider failures (rate-limit, 5xx, network) propagate so the
+    job is retried by the outbox instead of silently losing audio.
     """
     if not text:
         return ""
     try:
         audio = synthesize(text)
-    except TTSSynthesisError:
+    except TTSUnavailable:
         logger.info("TTS skipped key=%s reason=tts_unavailable", key)
         return ""
     store_audio(key, audio)
