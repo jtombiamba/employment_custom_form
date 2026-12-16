@@ -22,7 +22,10 @@ def run_due_jobs(limit=None):
 @shared_task
 def execute_job(job_id):
     """Execute a single job (claim happens inside :func:`service.run_job`)."""
-    return service.run_job(job_id)
+    job = service.run_job(job_id)
+    if job is None:
+        return {"status": "skipped", "job_id": str(job_id)}
+    return {"job_id": str(job.id), "name": job.name, "status": job.status}
 
 
 @shared_task

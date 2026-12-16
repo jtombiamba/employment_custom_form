@@ -1,9 +1,12 @@
+import json
+
 import pytest
 from django.db import IntegrityError
 from django.utils import timezone
 
 from apps.jobs import service
 from apps.jobs.handlers import register
+from apps.jobs.tasks import execute_job
 
 
 @pytest.mark.django_db
@@ -62,6 +65,29 @@ class TestJobLifecycle:
         job.save(update_fields=["status"])
 
         assert service.run_job(job.id) is None
+
+    def test_execute_job_result_is_json_serializable(self):
+        register("test.echo.json")(lambda **kwargs: None)
+        job = service.enqueue("test.echo.json", {"x": 1})
+
+        result = execute_job(str(job.id))
+
+        assert result == {
+            "job_id": str(job.id),
+            "name": "test.echo.json",
+            "status": "succeeded",
+        }
+        assert json.loads(json.dumps(result)) == result
+
+    def test_execute_job_skipped_result_is_json_serializable(self):
+        job = service.enqueue("test.echo.json.skipped", {})
+        job.status = "processing"
+        job.save(update_fields=["status"])
+
+        result = execute_job(str(job.id))
+
+        assert result == {"status": "skipped", "job_id": str(job.id)}
+        assert json.loads(json.dumps(result)) == result
 
     def test_reap_stuck_jobs_resets_processing(self):
         register("test.echo.reaped")(lambda **kwargs: None)
