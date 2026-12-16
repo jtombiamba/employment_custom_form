@@ -52,3 +52,13 @@ export async function completePlaythrough(playthroughId: string): Promise<Comple
   );
   return data;
 }
+
+export async function skipChallenge(
+  playthroughId: string,
+  challengeId: string,
+): Promise<AttemptResult> {
+  const { data } = await api.post<AttemptResult>(`/public/playthroughs/${playthroughId}/skip/`, {
+    challenge_id: challengeId,
+  });
+  return data;
+}

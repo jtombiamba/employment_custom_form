@@ -164,6 +164,62 @@ class TestPublicPlaythrough:
 
 
 @pytest.mark.django_db
+class TestPublicAttemptSkip:
+    def test_skip_records_skipped_attempt(self, api_client, published_version):
+        pin = published_version.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        playthrough_id = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        ).data["playthrough_id"]
+
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/skip/",
+            {"challenge_id": challenges[0]["id"]},
+            format="json",
+        )
+        assert resp.status_code == 200
+        assert resp.data["skipped"] is True
+        assert resp.data["points_awarded"] == 0
+        assert resp.data["correct_answer"] == "8"
+        assert resp.data["score"] == 0
+
+        playthrough = Playthrough.objects.get(id=playthrough_id)
+        attempt = playthrough.attempts.get(challenge_id=challenges[0]["id"])
+        assert attempt.skipped is True
+        assert attempt.is_correct is False
+
+    def test_skip_rejected_when_completed(self, api_client, published_version):
+        pin = published_version.share_pin
+        challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
+        playthrough_id = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        ).data["playthrough_id"]
+
+        api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/complete/", format="json"
+        )
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/skip/",
+            {"challenge_id": challenges[0]["id"]},
+            format="json",
+        )
+        assert resp.status_code == 403
+
+    def test_skip_unknown_challenge_returns_404(self, api_client, published_version):
+        pin = published_version.share_pin
+        playthrough_id = api_client.post(
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
+        ).data["playthrough_id"]
+
+        resp = api_client.post(
+            f"/api/public/playthroughs/{playthrough_id}/skip/",
+            {"challenge_id": "00000000-0000-0000-0000-000000000000"},
+            format="json",
+        )
+        assert resp.status_code == 404
+
+
+@pytest.mark.django_db
 class TestGrading:
     def test_grade_answer_numeric_normalization(self, user):
         quest = Quest.objects.create(owner=user, title="Q")

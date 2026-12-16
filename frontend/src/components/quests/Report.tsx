@@ -108,6 +108,7 @@ export function Report() {
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
                   {topic.correct} bonnes réponses · {topic.retries} essais à refaire
+                  {topic.skipped > 0 && ` · ${topic.skipped} passées`}
                 </p>
               </div>
             ))}
@@ -131,6 +132,9 @@ export function Report() {
                 </p>
                 {challenge.retries > 0 && (
                   <p className="text-xs text-[#FF8C7A]">{challenge.retries} à refaire</p>
+                )}
+                {challenge.skipped > 0 && (
+                  <p className="text-xs text-gray-400">{challenge.skipped} passée(s)</p>
                 )}
               </div>
             </li>

@@ -168,6 +168,7 @@ export interface PublicQuest {
 
 export interface AttemptResult {
   is_correct: boolean;
+  skipped?: boolean;
   points_awarded: number;
   score: number;
   transcribed_text: string | null;
@@ -186,6 +187,7 @@ export interface TopicStat {
   attempts: number;
   correct: number;
   retries: number;
+  skipped: number;
   accuracy: number;
 }
 
@@ -197,6 +199,7 @@ export interface ChallengeStat {
   attempts: number;
   correct: number;
   retries: number;
+  skipped: number;
 }
 
 export interface QuestReport {

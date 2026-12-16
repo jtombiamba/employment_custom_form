@@ -20,6 +20,10 @@ class AttemptSubmitSerializer(serializers.Serializer):
     answer = serializers.CharField(required=False, allow_blank=True, default="")
 
 
+class AttemptSkipSerializer(serializers.Serializer):
+    challenge_id = serializers.UUIDField()
+
+
 class PublicQuestView(APIView):
     """Public endpoint: a child accesses a quest by PIN."""
 
@@ -175,6 +179,54 @@ class PublicAttemptSubmitView(APIView):
         if playthrough.status == "completed":
             raise PermissionDenied("Cette partie est déjà terminée.")
         return playthrough
+
+
+class PublicAttemptSkipView(APIView):
+    """Public endpoint: skip a challenge that cannot be answered.
+
+    Records the skip as an ``Attempt`` with ``skipped=True`` and zero points so
+    it is tracked in the report without counting as a wrong answer, then lets
+    the child move on instead of blocking the quest.
+    """
+
+    permission_classes = (AllowAny,)
+
+    def post(self, request, playthrough_id):
+        playthrough = PublicAttemptSubmitView._get_playthrough(playthrough_id)
+        serializer = AttemptSkipSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        challenge = Challenge.objects.filter(
+            id=serializer.validated_data["challenge_id"],
+            quest_version=playthrough.quest_version,
+        ).first()
+        if challenge is None:
+            raise NotFound("Défi introuvable.")
+
+        retry_count = Attempt.objects.filter(
+            playthrough=playthrough, challenge=challenge
+        ).count()
+
+        Attempt.objects.create(
+            playthrough=playthrough,
+            challenge=challenge,
+            is_correct=False,
+            answered_value="",
+            points_awarded=0,
+            retry_count=retry_count,
+            skipped=True,
+        )
+
+        return Response(
+            {
+                "skipped": True,
+                "is_correct": False,
+                "points_awarded": 0,
+                "score": playthrough.score,
+                "correct_answer": challenge.expected_answer,
+                "feedback": "Question passée.",
+            }
+        )
 
 
 class PublicPlaythroughCompleteView(APIView):

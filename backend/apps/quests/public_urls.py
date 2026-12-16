@@ -19,6 +19,11 @@ urlpatterns = [
         name="public-attempt-submit",
     ),
     path(
+        "playthroughs/<uuid:playthrough_id>/skip/",
+        public_views.PublicAttemptSkipView.as_view(),
+        name="public-attempt-skip",
+    ),
+    path(
         "playthroughs/<uuid:playthrough_id>/complete/",
         public_views.PublicPlaythroughCompleteView.as_view(),
         name="public-playthrough-complete",

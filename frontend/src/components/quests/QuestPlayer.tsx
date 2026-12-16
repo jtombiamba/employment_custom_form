@@ -1,18 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import {
-  completePlaythrough,
-  getPublicQuest,
-  startPlaythrough,
-  submitAttempt,
-  submitHandwritingAttempt,
-} from "../../api/publicQuests";
-import type {
-  AttemptResult,
-  CompletionResult,
-  PublicChallenge,
-  PublicQuest,
-} from "../../types/quests";
+import { getPublicQuest, startPlaythrough } from "../../api/publicQuests";
+import type { CompletionResult, PublicChallenge, PublicQuest } from "../../types/quests";
 import { useQuestAudio } from "../../hooks/useQuestAudio";
 import { extractApiError } from "../../utils/errors";
 import { resolveMediaUrl } from "../../utils/runtimeConfig";
@@ -23,6 +12,7 @@ import { HUD, type ChallengeStatus } from "./HUD";
 import { Mascot, type MascotMood } from "./Mascot";
 import { NumberPad } from "./NumberPad";
 import { StarBurst } from "./StarBurst";
+import { usePlaythroughFlow } from "./usePlaythroughFlow";
 
 export function QuestPlayer() {
   const { pin } = useParams<{ pin: string }>();
@@ -38,12 +28,28 @@ export function QuestPlayer() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [mascotMood, setMascotMood] = useState<MascotMood>("idle");
   const [muted, setMuted] = useState<boolean>(() => localStorage.getItem("quest-muted") === "1");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [transcribedText, setTranscribedText] = useState<string | null>(null);
   const [completion, setCompletion] = useState<CompletionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const challenge: PublicChallenge | undefined = quest?.challenges[currentIndex];
+
+  const { isSubmitting, handleSubmit, handleRecognize, handleSkip } = usePlaythroughFlow({
+    playthroughId,
+    challenge,
+    statuses,
+    currentIndex,
+    setScore,
+    setStatuses,
+    setFeedback,
+    setTranscribedText,
+    setMascotMood,
+    setCompletion,
+    setError,
+    setSelectedValue,
+    setNumberValue,
+    setCurrentIndex,
+  });
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
@@ -88,71 +94,6 @@ export function QuestPlayer() {
       playNarration();
     }
   }, [currentChallengeId, quest?.settings.auto_read_questions, playNarration]);
-
-  const processResult = async (result: AttemptResult) => {
-    setScore(result.score);
-    setFeedback(result.feedback);
-    setTranscribedText(result.transcribed_text);
-
-    const nextStatuses = [...statuses];
-    nextStatuses[currentIndex] = result.is_correct ? "correct" : "retry";
-    setStatuses(nextStatuses);
-
-    if (result.is_correct) {
-      setMascotMood("cheer");
-      const isLast = nextStatuses.every((s) => s !== "pending");
-      if (isLast) {
-        setTimeout(() => {
-          completePlaythrough(playthroughId!)
-            .then((done) => setCompletion(done))
-            .catch((err) => setError(extractApiError(err).message));
-        }, 3000); // Wait for 3 seconds before showing the completion view
-      } else {
-        setTimeout(() => {
-          setSelectedValue(null);
-          setNumberValue("");
-          setTranscribedText(null);
-          setFeedback(null);
-          setMascotMood("idle");
-          setCurrentIndex((i) => i + 1);
-        }, 3000); // Wait for 3 seconds before moving to the next challenge
-      }
-    } else {
-      setMascotMood("idle");
-      setSelectedValue(null);
-      setNumberValue("");
-    }
-  };
-
-  const handleSubmit = async (answer: string) => {
-    if (!playthroughId || !challenge) return;
-    setIsSubmitting(true);
-    setMascotMood("thinking");
-    try {
-      const result = await submitAttempt(playthroughId, challenge.id, answer);
-      await processResult(result);
-    } catch (err) {
-      setFeedback(extractApiError(err).message);
-      setMascotMood("idle");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleRecognize = async (imageBlob: Blob) => {
-    if (!playthroughId || !challenge) return;
-    setIsSubmitting(true);
-    setMascotMood("thinking");
-    try {
-      const result = await submitHandwritingAttempt(playthroughId, challenge.id, imageBlob);
-      await processResult(result);
-    } catch (err) {
-      setFeedback(extractApiError(err).message);
-      setMascotMood("idle");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   if (error) {
     return (
@@ -233,6 +174,14 @@ export function QuestPlayer() {
                     💡 Indice
                   </button>
                 )}
+                <button
+                  onClick={handleSkip}
+                  disabled={isSubmitting}
+                  aria-label="Passer"
+                  className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-500 shadow hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Passer →
+                </button>
               </div>
             </div>
 

@@ -1,4 +1,4 @@
-export type ChallengeStatus = "pending" | "correct" | "retry";
+export type ChallengeStatus = "pending" | "correct" | "retry" | "skipped";
 
 interface HUDProps {
   statuses: ChallengeStatus[];
@@ -21,7 +21,9 @@ export function HUD({ statuses, score, totalPoints, muted, onToggleMute }: HUDPr
                 ? "border-green-500 bg-green-500"
                 : status === "retry"
                   ? "border-[#FF8C7A] bg-[#FF8C7A]"
-                  : "border-gray-300 bg-white"
+                  : status === "skipped"
+                    ? "border-gray-400 bg-gray-400"
+                    : "border-gray-300 bg-white"
             }`}
           />
         ))}

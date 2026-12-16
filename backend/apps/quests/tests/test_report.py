@@ -41,6 +41,14 @@ def quest_with_playthroughs(user):
     Attempt.objects.create(
         playthrough=p, challenge=c2, is_correct=True, answered_value="10", retry_count=0
     )
+    Attempt.objects.create(
+        playthrough=p,
+        challenge=c2,
+        is_correct=False,
+        answered_value="",
+        retry_count=0,
+        skipped=True,
+    )
 
     Playthrough.objects.create(
         quest=quest, quest_version=version, status="in_progress", score=0
@@ -74,6 +82,21 @@ class TestQuestReport:
         assert challenges["14 - 6 = ?"]["attempts"] == 2
         assert challenges["14 - 6 = ?"]["retries"] == 1
         assert challenges["5 + 5 = ?"]["correct"] == 1
+
+    def test_report_counts_skipped_separately(
+        self, auth_client, quest_with_playthroughs
+    ):
+        quest = quest_with_playthroughs
+        resp = auth_client.get(f"/api/quests/{quest.id}/report/")
+
+        topics = {t["topic"]: t for t in resp.data["topics"]}
+        assert topics["addition"]["skipped"] == 1
+        assert topics["addition"]["retries"] == 0
+        assert topics["addition"]["accuracy"] == 1.0
+
+        challenges = {c["display_text"]: c for c in resp.data["challenges"]}
+        assert challenges["5 + 5 = ?"]["skipped"] == 1
+        assert challenges["5 + 5 = ?"]["retries"] == 0
 
     def test_report_non_owner_forbidden(self, other_client, quest_with_playthroughs):
         resp = other_client.get(f"/api/quests/{quest_with_playthroughs.id}/report/")

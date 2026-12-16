@@ -223,10 +223,13 @@ class Attempt(UUIDMixin, TimestampMixin):
     points_awarded = models.PositiveIntegerField(default=0)
     retry_count = models.PositiveIntegerField(default=0)
     time_spent_ms = models.PositiveIntegerField(default=0)
+    skipped = models.BooleanField(default=False)
 
     class Meta:
         db_table = "attempts"
         ordering = ["created_at"]  # noqa: RUF012
 
     def __str__(self):
+        if self.skipped:
+            return f"{self.challenge} -> skipped"
         return f"{self.challenge} -> {'correct' if self.is_correct else 'wrong'}"

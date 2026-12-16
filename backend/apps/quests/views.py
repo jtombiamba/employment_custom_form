@@ -91,10 +91,12 @@ class QuestReportView(APIView):
         for attempt in attempts:
             topic = attempt.challenge.topic or "sans thème"
             stats = topic_stats.setdefault(
-                topic, {"attempts": 0, "correct": 0, "retries": 0}
+                topic, {"attempts": 0, "correct": 0, "retries": 0, "skipped": 0}
             )
             stats["attempts"] += 1
-            if attempt.is_correct:
+            if attempt.skipped:
+                stats["skipped"] += 1
+            elif attempt.is_correct:
                 stats["correct"] += 1
             else:
                 stats["retries"] += 1
@@ -104,6 +106,7 @@ class QuestReportView(APIView):
         for challenge in challenges:
             challenge_attempts = [a for a in attempts if a.challenge_id == challenge.id]
             correct = sum(1 for a in challenge_attempts if a.is_correct)
+            skipped = sum(1 for a in challenge_attempts if a.skipped)
             challenge_stats.append(
                 {
                     "id": str(challenge.id),
@@ -112,7 +115,8 @@ class QuestReportView(APIView):
                     "input_type": challenge.input_type,
                     "attempts": len(challenge_attempts),
                     "correct": correct,
-                    "retries": len(challenge_attempts) - correct,
+                    "retries": len(challenge_attempts) - correct - skipped,
+                    "skipped": skipped,
                 }
             )
 
@@ -138,9 +142,14 @@ class QuestReportView(APIView):
                         "attempts": stats["attempts"],
                         "correct": stats["correct"],
                         "retries": stats["retries"],
+                        "skipped": stats["skipped"],
                         "accuracy": (
-                            round(stats["correct"] / stats["attempts"], 2)
-                            if stats["attempts"]
+                            round(
+                                stats["correct"]
+                                / (stats["attempts"] - stats["skipped"]),
+                                2,
+                            )
+                            if (stats["attempts"] - stats["skipped"])
                             else 0
                         ),
                     }
