@@ -197,6 +197,36 @@ def test_qwen_tts_wraps_unexpected_error():
 
 
 @override_settings(AI_MOCK=False)
+def test_qwen_tts_retries_transient_invalid_voice(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    class FlakyClient:
+        def __init__(self):
+            self.calls = 0
+
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            if self.calls < 3:
+                error = openai.OpenAIError(
+                    "Error code: 400 - Invalid voice specified, the requested "
+                    "voice does not exist or is not licensed for use"
+                )
+                error.status_code = 400
+                raise error
+            return FakePostResponse(
+                json_body={"output": {"audio": {"url": "http://fake/audio.wav"}}}
+            )
+
+    client = FlakyClient()
+    provider = QwenTTSProvider(client=client, downloader=lambda url: b"ok")
+
+    result = provider.synthesize("Bonjour")
+
+    assert result == b"ok"
+    assert client.calls == 3
+
+
+@override_settings(AI_MOCK=False)
 def test_qwen_tts_wraps_http_error():
     class ErrorClient:
         def post(self, *args, **kwargs):

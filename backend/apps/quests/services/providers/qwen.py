@@ -36,6 +36,13 @@ _RECOGNITION_PROMPT = (
     "Mode de reconnaissance : {recognition_mode}."
 )
 
+# DashScope's international gateway intermittently returns a misleading 400
+# ``Invalid voice`` under rate-limit pressure (even for a valid voice), so it
+# is retried with a short backoff before surfacing as a failure.
+_TTS_MAX_ATTEMPTS = 4
+_TTS_RETRY_BACKOFF_SECONDS = 0.5
+_TTS_INVALID_VOICE_MARKER = "Invalid voice"
+
 
 def _log_api_error(provider, capability, exc):
     """Log HTTP-level details of an OpenAI SDK error at ERROR level."""
@@ -141,6 +148,13 @@ def _download_audio(url):
     return response.content
 
 
+def _is_transient_invalid_voice(exc):
+    """Return True for DashScope's misleading 400 ``Invalid voice`` under load."""
+    return getattr(
+        exc, "status_code", None
+    ) == 400 and _TTS_INVALID_VOICE_MARKER in str(exc)
+
+
 class QwenTTSProvider:
     def __init__(self, client=None, downloader=None):
         self._client = client or qwen_tts_client()
@@ -148,33 +162,49 @@ class QwenTTSProvider:
 
     def synthesize(self, text):
         start = time.monotonic()
-        try:
-            response = self._client.post(
-                "/services/aigc/multimodal-generation/generation",
-                body={
-                    "model": settings.QWEN_TTS_MODEL,
-                    "input": {
-                        "text": text,
-                        "voice": settings.QWEN_TTS_VOICE,
-                        "language_type": settings.QWEN_TTS_LANGUAGE,
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                response = self._client.post(
+                    "/services/aigc/multimodal-generation/generation",
+                    body={
+                        "model": settings.QWEN_TTS_MODEL,
+                        "input": {
+                            "text": text,
+                            "voice": settings.QWEN_TTS_VOICE,
+                            "language_type": settings.QWEN_TTS_LANGUAGE,
+                        },
+                        "parameters": {"rate": settings.QWEN_TTS_RATE},
                     },
-                    "parameters": {"rate": settings.QWEN_TTS_RATE},
-                },
-                cast_to=HttpxBinaryResponseContent,
-            )
-            data = response.json()
-            audio_url = data["output"]["audio"]["url"]
-            audio = self._downloader(audio_url)
-        except openai.OpenAIError as exc:
-            _log_api_error("qwen", "tts", exc)
-            raise TTSSynthesisError(
-                f"Qwen TTS error: {exc}", status_code=getattr(exc, "status_code", None)
-            ) from exc
-        except Exception as exc:
-            logger.exception(
-                "AI tts unexpected error provider=qwen type=%s", type(exc).__name__
-            )
-            raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
+                    cast_to=HttpxBinaryResponseContent,
+                )
+                data = response.json()
+                audio_url = data["output"]["audio"]["url"]
+                audio = self._downloader(audio_url)
+                break
+            except openai.OpenAIError as exc:
+                if _is_transient_invalid_voice(exc) and attempt < _TTS_MAX_ATTEMPTS:
+                    delay = _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
+                    logger.warning(
+                        "AI tts transient invalid-voice error provider=qwen "
+                        "attempt=%d retry_in=%.2fs",
+                        attempt,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                _log_api_error("qwen", "tts", exc)
+                raise TTSSynthesisError(
+                    f"Qwen TTS error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            except Exception as exc:
+                logger.exception(
+                    "AI tts unexpected error provider=qwen type=%s",
+                    type(exc).__name__,
+                )
+                raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
         duration_ms = (time.monotonic() - start) * 1000
         logger.info(
             "AI tts call model=%s provider=qwen duration_ms=%.0f audio_bytes=%s",

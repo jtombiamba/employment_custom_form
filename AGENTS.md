@@ -44,6 +44,13 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
 - Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
 - TTS has no Gemini provider — use `qwen` (CosyVoice) or rely on the frontend
   `speechSynthesis` fallback.
+- TTS uses `qwen3-tts-flash` on the international endpoint with a valid voice
+  (e.g. `Cherry`, all standard voices support French). The DashScope intl
+  gateway intermittently returns a misleading `400 "Invalid voice"` under
+  rate-limit (`429`) pressure, so the TTS client is configured with extra
+  retry headroom (`_clients.py`) and retries that transient error in
+  `qwen.py`. When synthesis still fails, the job stores an empty audio URL and
+  the frontend falls back to browser `speechSynthesis`.
 - Providers use the `openai` SDK and accept an injectable `client` (dependency
   injection) for testing. Do not add `urllib3` back for AI calls.
 
