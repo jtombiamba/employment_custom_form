@@ -1,7 +1,6 @@
 import logging
 
-from celery import shared_task
-
+from apps.jobs.handlers import register
 from apps.quests.models import Challenge
 from apps.quests.services.audio_storage import store_audio
 from apps.quests.services.tts import TTSSynthesisError, synthesize
@@ -20,13 +19,13 @@ def _synthesize_and_store(text, key):
     try:
         audio = synthesize(text)
     except TTSSynthesisError:
-        logger.info("Celery task skipped key=%s reason=tts_unavailable", key)
+        logger.info("TTS skipped key=%s reason=tts_unavailable", key)
         return ""
     store_audio(key, audio)
     return key
 
 
-@shared_task
+@register("quests.generate_challenge_audio")
 def generate_challenge_audio(challenge_id):
     """Synthesize narration and hint audio for a challenge and store them.
 
@@ -36,9 +35,12 @@ def generate_challenge_audio(challenge_id):
 
     The stored values are bucket keys (``tts/{version}/{challenge}.mp3``), not
     full URLs; they are resolved to presigned URLs when the quest is served.
+
+    Idempotent: re-running overwrites the same object keys, so a retried job
+    never produces duplicates.
     """
     logger.info(
-        "Celery task started name=generate_challenge_audio challenge_id=%s",
+        "TTS job started name=generate_challenge_audio challenge_id=%s",
         challenge_id,
     )
     challenge = Challenge.objects.get(id=challenge_id)
@@ -56,48 +58,28 @@ def generate_challenge_audio(challenge_id):
         )
 
     if not updates:
-        logger.info("Celery task skipped challenge_id=%s reason=no_text", challenge_id)
+        logger.info("TTS job skipped challenge_id=%s reason=no_text", challenge_id)
         return f"No text for challenge {challenge_id}"
 
     for field, value in updates.items():
         setattr(challenge, field, value)
         logger.info(
-            "Celery task storing field=%s length=%d value=%r",
+            "TTS job storing field=%s length=%d value=%r",
             field,
             len(value),
             value[:120],
         )
         if len(value) > 255:
             logger.error(
-                "Celery task field too long field=%s length=%d value=%r",
+                "TTS job field too long field=%s length=%d value=%r",
                 field,
                 len(value),
                 value,
             )
     challenge.save(update_fields=list(updates))
     logger.info(
-        "Celery task succeeded name=generate_challenge_audio challenge_id=%s %s",
+        "TTS job succeeded name=generate_challenge_audio challenge_id=%s %s",
         challenge_id,
         {field: value or "" for field, value in updates.items()},
     )
     return updates
-
-
-@shared_task
-def generate_quest_audio(version_id):
-    """Synthesize narration for every challenge in a quest version."""
-    challenges = Challenge.objects.filter(quest_version_id=version_id)
-    challenge_count = challenges.count()
-    logger.info(
-        "Celery task started name=generate_quest_audio version_id=%s challenges=%s",
-        version_id,
-        challenge_count,
-    )
-    for challenge in challenges:
-        generate_challenge_audio(challenge.id)
-    logger.info(
-        "Celery task succeeded name=generate_quest_audio version_id=%s challenges=%s",
-        version_id,
-        challenge_count,
-    )
-    return f"Generated audio for {challenge_count} challenges"

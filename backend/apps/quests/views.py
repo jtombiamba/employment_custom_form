@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.jobs.service import enqueue
+from apps.jobs.tasks import run_due_jobs
 from apps.quests.models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
 from apps.quests.serializers import (
@@ -263,9 +265,15 @@ class QuestVersionPublishView(APIView):
             quest.published_at = version.published_at
             quest.save(update_fields=["status", "published_at"])
 
-        from apps.quests.tasks import generate_quest_audio
+            # Fan out one durable job per challenge so each challenge's audio
+            # is synthesized and stored independently (and retried in isolation).
+            for challenge in version.challenges.all():
+                enqueue(
+                    "quests.generate_challenge_audio",
+                    {"challenge_id": str(challenge.id)},
+                )
 
-        generate_quest_audio.delay(str(version.id))
+        transaction.on_commit(lambda: run_due_jobs.delay())
 
         return Response(QuestVersionSerializer(version).data, status=status.HTTP_200_OK)
 

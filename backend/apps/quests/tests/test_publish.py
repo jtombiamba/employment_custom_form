@@ -2,6 +2,8 @@ import os
 
 import pytest
 
+from apps.jobs import service
+from apps.jobs.models import Job
 from apps.quests.models import Challenge, Quest, QuestVersion
 
 
@@ -43,53 +45,79 @@ class TestPublishQuest:
         assert quest.status == "published"
         assert quest.published_at is not None
 
-    def test_publish_skips_audio_without_tts(self, auth_client, draft_version):
-        version = draft_version
-        resp = auth_client.post(publish_url(version))
+    def test_publish_enqueues_audio_job_per_challenge(self, auth_client, draft_version):
+        resp = auth_client.post(publish_url(draft_version))
         assert resp.status_code == 200
 
-        challenge = version.challenges.first()
+        jobs = Job.objects.filter(name="quests.generate_challenge_audio")
+        challenge_ids = list(draft_version.challenges.values_list("id", flat=True))
+        assert jobs.count() == len(challenge_ids)
+        assert {job.payload["challenge_id"] for job in jobs} == {
+            str(c) for c in challenge_ids
+        }
+
+    def test_audio_job_skips_without_tts(self, auth_client, draft_version):
+        resp = auth_client.post(publish_url(draft_version))
+        assert resp.status_code == 200
+
+        job = Job.objects.get(name="quests.generate_challenge_audio")
+        service.run_job(job.id)
+
+        challenge = draft_version.challenges.first()
         challenge.refresh_from_db()
         assert challenge.audio_url == ""
         assert challenge.hint_audio_url == ""
 
-    def test_publish_generates_audio_when_tts_available(
+    def test_audio_job_generates_audio_when_tts_available(
         self, auth_client, draft_version, monkeypatch
     ):
         from apps.quests import tasks
 
         monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
 
-        version = draft_version
-        resp = auth_client.post(publish_url(version))
+        resp = auth_client.post(publish_url(draft_version))
         assert resp.status_code == 200
 
-        challenge = version.challenges.first()
+        job = Job.objects.get(name="quests.generate_challenge_audio")
+        service.run_job(job.id)
+
+        challenge = draft_version.challenges.first()
         challenge.refresh_from_db()
-        assert challenge.audio_url == f"tts/{version.id}/{challenge.id}.mp3"
+        assert challenge.audio_url == f"tts/{draft_version.id}/{challenge.id}.mp3"
 
         path = os.path.join(
-            "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}.mp3"
+            "/tmp/quests-test-media",
+            "tts",
+            str(draft_version.id),
+            f"{challenge.id}.mp3",
         )
         assert os.path.exists(path)
 
-    def test_publish_generates_hint_audio_when_tts_available(
+    def test_audio_job_generates_hint_audio_when_tts_available(
         self, auth_client, draft_version, monkeypatch
     ):
         from apps.quests import tasks
 
         monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
 
-        version = draft_version
-        resp = auth_client.post(publish_url(version))
+        resp = auth_client.post(publish_url(draft_version))
         assert resp.status_code == 200
 
-        challenge = version.challenges.first()
+        job = Job.objects.get(name="quests.generate_challenge_audio")
+        service.run_job(job.id)
+
+        challenge = draft_version.challenges.first()
         challenge.refresh_from_db()
-        assert challenge.hint_audio_url == f"tts/{version.id}/{challenge.id}-hint.mp3"
+        assert (
+            challenge.hint_audio_url
+            == f"tts/{draft_version.id}/{challenge.id}-hint.mp3"
+        )
 
         path = os.path.join(
-            "/tmp/quests-test-media", "tts", str(version.id), f"{challenge.id}-hint.mp3"
+            "/tmp/quests-test-media",
+            "tts",
+            str(draft_version.id),
+            f"{challenge.id}-hint.mp3",
         )
         assert os.path.exists(path)
 
