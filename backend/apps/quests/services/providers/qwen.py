@@ -10,7 +10,11 @@ import openai
 from django.conf import settings
 from openai._legacy_response import HttpxBinaryResponseContent
 
-from apps.quests.services.providers._clients import qwen_client, qwen_tts_client
+from apps.quests.services.providers._clients import (
+    qwen_client,
+    qwen_tts_client,
+    qwen_vision_client,
+)
 from apps.quests.services.providers.base import (
     HandwritingRecognitionError,
     QuestGenerationError,
@@ -95,7 +99,7 @@ class QwenTextProvider:
 
 class QwenVisionProvider:
     def __init__(self, client=None):
-        self._client = client or qwen_client()
+        self._client = client or qwen_vision_client()
 
     def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()

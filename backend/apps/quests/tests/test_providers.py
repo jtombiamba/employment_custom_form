@@ -5,6 +5,10 @@ import pytest
 from django.test import override_settings
 
 from apps.quests.services.providers import get_provider, provider_name
+from apps.quests.services.providers._clients import (
+    gemini_vision_client,
+    qwen_vision_client,
+)
 from apps.quests.services.providers.base import QuestGenerationError, TTSSynthesisError
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
@@ -274,3 +278,11 @@ def test_qwen_tts_wraps_download_error():
     provider = QwenTTSProvider(client=client, downloader=downloader)
     with pytest.raises(TTSSynthesisError):
         provider.synthesize("Bonjour")
+
+
+def test_vision_clients_use_bounded_timeout():
+    """Vision clients must fail fast instead of using the 600s SDK default."""
+    for client in (qwen_vision_client(), gemini_vision_client()):
+        timeout = client.timeout
+        assert timeout.connect == 5.0
+        assert timeout.read == 15.0

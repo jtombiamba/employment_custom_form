@@ -9,7 +9,7 @@ import time
 import openai
 from django.conf import settings
 
-from apps.quests.services.providers._clients import gemini_client
+from apps.quests.services.providers._clients import gemini_client, gemini_vision_client
 from apps.quests.services.providers.base import (
     HandwritingRecognitionError,
     QuestGenerationError,
@@ -131,7 +131,7 @@ class GeminiTextProvider:
 
 class GeminiVisionProvider:
     def __init__(self, client=None):
-        self._client = client or gemini_client()
+        self._client = client or gemini_vision_client()
 
     def recognize(self, image_bytes, *, recognition_mode, expected_answer):
         image_b64 = base64.b64encode(image_bytes).decode()
