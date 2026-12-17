@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.services.credits import refund_credit, require_credit
 from apps.jobs.service import enqueue
 from apps.jobs.tasks import run_due_jobs
 from apps.quests.models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
@@ -38,6 +39,10 @@ class QuestListCreateView(generics.ListCreateAPIView):
             .annotate(versions_count=Count("versions"))
             .prefetch_related("versions__challenges__options")
         )
+
+    def perform_create(self, serializer):
+        require_credit(self.request.user.id)
+        serializer.save()
 
 
 class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -383,10 +388,15 @@ class QuestGenerateView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        challenges = generate_challenges(
-            grade=data["grade"],
-            subject=data["subject"],
-            topic=data.get("topic", ""),
-            count=data["count"],
-        )
+        require_credit(request.user.id)
+        try:
+            challenges = generate_challenges(
+                grade=data["grade"],
+                subject=data["subject"],
+                topic=data.get("topic", ""),
+                count=data["count"],
+            )
+        except Exception:
+            refund_credit(request.user.id)
+            raise
         return Response({"challenges": challenges})

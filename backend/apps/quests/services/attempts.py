@@ -4,6 +4,7 @@ import logging
 
 from django.conf import settings
 
+from apps.accounts.services.credits import require_credit
 from apps.quests.models import Attempt
 from apps.quests.selectors import count_previous_attempts
 from apps.quests.services.errors import ImageRequiredError, ImageTooLargeError
@@ -43,6 +44,7 @@ def submit_attempt(*, playthrough, challenge, answer, image=None):
         if image.size > MAX_IMAGE_BYTES:
             raise ImageTooLargeError("L'image est trop lourde (2 Mo maximum).")
         image_bytes = image.read()
+        require_credit(playthrough.quest.owner_id)
         result = recognize(
             image_bytes,
             recognition_mode=challenge.recognition_mode,
