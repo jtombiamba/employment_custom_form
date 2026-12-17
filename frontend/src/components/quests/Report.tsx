@@ -5,6 +5,7 @@ import type { QuestReport } from "../../types/quests";
 import { GRADE_LABELS } from "../../types/quests";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
+import { ParticipantCard } from "./ParticipantCard";
 
 export function Report() {
   const { id: questId } = useParams<{ id: string }>();
@@ -80,6 +81,17 @@ export function Report() {
             <p className="text-3xl font-bold text-[#FFD166]">{report.topics.length}</p>
           </div>
         </div>
+
+        <h2 className="mt-8 text-lg font-semibold text-gray-900">Notes par enfant</h2>
+        {report.playthroughs.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-500">Aucune partie jouée pour le moment.</p>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {report.playthroughs.map((playthrough) => (
+              <ParticipantCard key={playthrough.id} questId={questId!} playthrough={playthrough} />
+            ))}
+          </div>
+        )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Maîtrise par thème</h2>
         {report.topics.length === 0 ? (

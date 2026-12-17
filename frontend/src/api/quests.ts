@@ -2,6 +2,7 @@ import api from "./client";
 import type {
   Challenge,
   ChallengePayload,
+  PlaythroughReport,
   Quest,
   QuestCreatePayload,
   QuestReport,
@@ -44,6 +45,16 @@ export async function archiveQuest(id: string): Promise<void> {
 
 export async function getQuestReport(id: string): Promise<QuestReport> {
   const { data } = await api.get<QuestReport>(`/quests/${id}/report/`);
+  return data;
+}
+
+export async function getPlaythroughReport(
+  questId: string,
+  playthroughId: string,
+): Promise<PlaythroughReport> {
+  const { data } = await api.get<PlaythroughReport>(
+    `/quests/${questId}/playthroughs/${playthroughId}/report/`,
+  );
   return data;
 }
 

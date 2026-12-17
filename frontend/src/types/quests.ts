@@ -211,4 +211,43 @@ export interface QuestReport {
   total_points: number;
   topics: TopicStat[];
   challenges: ChallengeStat[];
+  playthroughs: PlaythroughSummary[];
+}
+
+export interface PlaythroughSummary {
+  id: string;
+  child_name: string;
+  status: "in_progress" | "completed";
+  score: number;
+  completed_at: string | null;
+}
+
+export interface PlaythroughChallengeStat {
+  id: string;
+  display_text: string;
+  topic: string;
+  input_type: ChallengeInputType;
+  points: number;
+  attempts: number;
+  answers: string[];
+  correct: boolean;
+  retries: number;
+  skipped: boolean;
+  points_awarded: number;
+}
+
+export interface PlaythroughReport {
+  playthrough: {
+    id: string;
+    child_name: string;
+    status: "in_progress" | "completed";
+    score: number;
+    created_at: string;
+    completed_at: string | null;
+  };
+  attempts_count: number;
+  total_points: number;
+  points_earned: number;
+  topics: TopicStat[];
+  challenges: PlaythroughChallengeStat[];
 }
