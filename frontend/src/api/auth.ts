@@ -15,13 +15,7 @@ export interface RegisterData {
 export interface AuthResponse {
   access: string;
   refresh: string;
-  user: {
-    id: string;
-    email: string;
-    first_name: string;
-    last_name: string;
-    created_at: string;
-  };
+  user: User;
 }
 
 export interface User {
@@ -29,6 +23,7 @@ export interface User {
   email: string;
   first_name: string;
   last_name: string;
+  credits: number;
   created_at: string;
 }
 
@@ -58,6 +53,11 @@ export interface SessionResponse {
 
 export async function getSession(): Promise<SessionResponse> {
   const { data } = await api.get<SessionResponse>("/auth/session/");
+  return data;
+}
+
+export async function topup(): Promise<User> {
+  const { data } = await api.post<User>("/auth/topup/");
   return data;
 }
 

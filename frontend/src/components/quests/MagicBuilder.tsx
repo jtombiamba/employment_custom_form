@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { generateQuestChallenges } from "../../api/quests";
 import type { ChallengePayload } from "../../types/quests";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { useTopupStore } from "../../stores/useTopupStore";
 import { extractApiError } from "../../utils/errors";
 
 interface MagicBuilderProps {
@@ -21,6 +23,8 @@ export function MagicBuilder({ defaultGrade, isEnabled, onGenerated, onError }: 
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
+  const refreshUser = useAuthStore((s) => s.refreshUser);
+  const openTopup = useTopupStore((s) => s.open);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
@@ -31,8 +35,10 @@ export function MagicBuilder({ defaultGrade, isEnabled, onGenerated, onError }: 
         topic: topic.trim(),
         count,
       });
+      await refreshUser();
       onGenerated(challenges);
     } catch (err) {
+      if (extractApiError(err).code === "NO_CREDITS") openTopup();
       onError(extractApiError(err).message);
     } finally {
       setIsGenerating(false);

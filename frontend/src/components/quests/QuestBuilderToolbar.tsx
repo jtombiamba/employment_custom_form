@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { CreditsBadge } from "./CreditsBadge";
 
 interface QuestBuilderToolbarProps {
   title: string;
@@ -29,6 +31,8 @@ export function QuestBuilderToolbar({
   onPublish,
   onCreateVersion,
 }: QuestBuilderToolbarProps) {
+  const logout = useAuthStore((s) => s.logout);
+
   return (
     <header className="border-b border-amber-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl items-center justify-between">
@@ -93,6 +97,13 @@ export function QuestBuilderToolbar({
           >
             Retour
           </Link>
+          <CreditsBadge />
+          <button
+            onClick={() => logout()}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Déconnexion
+          </button>
         </div>
       </div>
     </header>

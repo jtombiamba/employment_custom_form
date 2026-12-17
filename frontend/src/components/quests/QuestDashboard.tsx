@@ -3,13 +3,20 @@ import { Link } from "react-router-dom";
 import { archiveQuest, createQuest, listQuests } from "../../api/quests";
 import type { Quest, QuestCreatePayload } from "../../types/quests";
 import { GRADE_LABELS, GRADE_ORDER, SUBJECT_LABELS, SUBJECT_ORDER } from "../../types/quests";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { useTopupStore } from "../../stores/useTopupStore";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { getFeatures } from "../../utils/runtimeConfig";
+import { CreditsBadge } from "./CreditsBadge";
 
 export function QuestDashboard() {
   const { success, error: showError } = useToast();
   const { forms } = getFeatures();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const refreshUser = useAuthStore((s) => s.refreshUser);
+  const openTopup = useTopupStore((s) => s.open);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -49,12 +56,18 @@ export function QuestDashboard() {
       setTitle("");
       setDescription("");
       success("Quête créée !");
+      await refreshUser();
       await loadQuests();
     } catch (err) {
+      if (extractApiError(err).code === "NO_CREDITS") openTopup();
       showError(extractApiError(err).message);
     } finally {
       setIsCreating(false);
     }
+  };
+
+  const handleLogout = async () => {
+    await logout();
   };
 
   const handleArchive = async (id: string) => {
@@ -77,14 +90,24 @@ export function QuestDashboard() {
             </h1>
             <p className="text-sm text-gray-500">Créez des aventures éducatives pour vos enfants</p>
           </div>
-          {forms && (
-            <Link
-              to="/dashboard"
+          <div className="flex items-center gap-3">
+            <CreditsBadge />
+            {forms && (
+              <Link
+                to="/dashboard"
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Formulaires
+              </Link>
+            )}
+            <span className="hidden text-sm text-gray-600 sm:inline">{user?.email}</span>
+            <button
+              onClick={handleLogout}
               className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
-              Formulaires
-            </Link>
-          )}
+              Déconnexion
+            </button>
+          </div>
         </div>
       </header>
 

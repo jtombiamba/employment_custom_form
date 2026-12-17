@@ -14,6 +14,7 @@ import { QuestDashboard } from "./components/quests/QuestDashboard";
 import { QuestBuilder } from "./components/quests/QuestBuilder";
 import { QuestPlayer } from "./components/quests/QuestPlayer";
 import { Report } from "./components/quests/Report";
+import { TopupModal } from "./components/quests/TopupModal";
 import { getAppName, getFeatures, getHomePath } from "./utils/runtimeConfig";
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
 
   return (
     <ToastProvider>
+      <TopupModal />
       <BrowserRouter>
         <Routes>
           <Route
