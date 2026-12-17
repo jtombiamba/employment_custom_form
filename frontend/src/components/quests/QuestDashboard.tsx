@@ -5,9 +5,11 @@ import type { Quest, QuestCreatePayload } from "../../types/quests";
 import { GRADE_LABELS, GRADE_ORDER, SUBJECT_LABELS, SUBJECT_ORDER } from "../../types/quests";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
+import { getFeatures } from "../../utils/runtimeConfig";
 
 export function QuestDashboard() {
   const { success, error: showError } = useToast();
+  const { forms } = getFeatures();
   const [quests, setQuests] = useState<Quest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -75,12 +77,14 @@ export function QuestDashboard() {
             </h1>
             <p className="text-sm text-gray-500">Créez des aventures éducatives pour vos enfants</p>
           </div>
-          <Link
-            to="/dashboard"
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Formulaires
-          </Link>
+          {forms && (
+            <Link
+              to="/dashboard"
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Formulaires
+            </Link>
+          )}
         </div>
       </header>
 
