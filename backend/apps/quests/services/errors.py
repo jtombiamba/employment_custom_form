@@ -11,7 +11,13 @@ class PublicQuestError(Exception):
     code = "PUBLIC_QUEST_ERROR"
     status_code = 400
 
-    def __init__(self, detail, *, code=None, status_code=None):
+    def __init__(
+        self,
+        detail: str,
+        *,
+        code: str | None = None,
+        status_code: int | None = None,
+    ) -> None:
         super().__init__(detail)
         self.detail = detail
         if code is not None:

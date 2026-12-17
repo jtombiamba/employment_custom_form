@@ -2,7 +2,9 @@
 
 import logging
 import random
-from datetime import timedelta
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
 
 from django.utils import timezone
 
@@ -17,7 +19,14 @@ DISPATCH_BATCH_SIZE = 100
 STUCK_TIMEOUT_SECONDS = 30 * 60
 
 
-def enqueue(name, payload=None, *, dedupe_key=None, max_attempts=5, run_at=None):
+def enqueue(
+    name: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    dedupe_key: str | None = None,
+    max_attempts: int = 5,
+    run_at: datetime | None = None,
+) -> Job:
     """Create a pending job row. Call within the caller's transaction."""
     return Job.objects.create(
         name=name,
@@ -28,13 +37,13 @@ def enqueue(name, payload=None, *, dedupe_key=None, max_attempts=5, run_at=None)
     )
 
 
-def backoff_delay(attempts):
+def backoff_delay(attempts: int) -> float:
     """Exponential backoff (seconds) with jitter, capped at an hour."""
     seconds = min(BACKOFF_BASE_SECONDS * (2**attempts), BACKOFF_CAP_SECONDS)
     return seconds + random.uniform(0, seconds * 0.2)
 
 
-def due_job_ids(limit=DISPATCH_BATCH_SIZE):
+def due_job_ids(limit: int = DISPATCH_BATCH_SIZE) -> list[uuid.UUID]:
     """Return the ids of pending jobs whose ``run_at`` is now or in the past."""
     now = timezone.now()
     return list(
@@ -44,7 +53,7 @@ def due_job_ids(limit=DISPATCH_BATCH_SIZE):
     )
 
 
-def run_job(job_id):
+def run_job(job_id: uuid.UUID) -> Job | None:
     """Claim and execute a single pending job.
 
     Returns the job, or ``None`` if it was already claimed or missing.
@@ -73,7 +82,7 @@ def run_job(job_id):
     return job
 
 
-def reap_stuck_jobs(timeout_seconds=STUCK_TIMEOUT_SECONDS):
+def reap_stuck_jobs(timeout_seconds: int = STUCK_TIMEOUT_SECONDS) -> int:
     """Reset ``processing`` jobs stuck beyond ``timeout_seconds`` back to pending."""
     cutoff = timezone.now() - timedelta(seconds=timeout_seconds)
     count = Job.objects.filter(status="processing", locked_at__lt=cutoff).update(
@@ -84,7 +93,7 @@ def reap_stuck_jobs(timeout_seconds=STUCK_TIMEOUT_SECONDS):
     return count
 
 
-def _mark_failure(job, exc):
+def _mark_failure(job: Job, exc: Exception) -> None:
     job.attempts += 1
     job.last_error = str(exc)[:2000]
     if job.attempts >= job.max_attempts:

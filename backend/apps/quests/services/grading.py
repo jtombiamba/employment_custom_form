@@ -1,14 +1,17 @@
 """Answer grading logic."""
 
 import re
+from typing import Any
+
+from apps.quests.models import Challenge
 
 
-def normalize(answer):
+def normalize(answer: Any) -> str:
     """Normalize an answer for comparison: strip, lowercase, collapse spaces."""
     return re.sub(r"\s+", " ", str(answer).strip().lower())
 
 
-def normalize_numeric(answer):
+def normalize_numeric(answer: Any) -> str:
     """Normalize a numeric answer, stripping thousands separators and spaces."""
     text = str(answer).replace(" ", "").replace("\u00a0", "")
     if text in {"", "-"}:
@@ -16,7 +19,7 @@ def normalize_numeric(answer):
     return text
 
 
-def grade_answer(challenge, answer):
+def grade_answer(challenge: Challenge, answer: str) -> bool:
     """Return True if ``answer`` matches the challenge's expected answer.
 
     Supports exact match, accepted aliases, and numeric normalization.

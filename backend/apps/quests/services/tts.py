@@ -19,12 +19,12 @@ __all__ = ["TTSSynthesisError", "TTSUnavailable", "synthesize", "tts_available"]
 logger = logging.getLogger(__name__)
 
 
-def tts_available():
+def tts_available() -> bool:
     """Return True when a real TTS provider is configured (not mock)."""
     return provider_name("tts") != "mock"
 
 
-def synthesize(text):
+def synthesize(text: str) -> bytes:
     provider = provider_name("tts")
     if not tts_available():
         logger.info(

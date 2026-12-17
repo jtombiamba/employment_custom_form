@@ -6,6 +6,7 @@ provider via the ``AI_*_PROVIDER`` settings, falling back to the legacy
 """
 
 import logging
+from typing import Any
 
 from django.conf import settings
 
@@ -38,7 +39,7 @@ _REGISTRY = {
 }
 
 
-def provider_name(capability):
+def provider_name(capability: str) -> str:
     """Resolve the configured provider name for ``capability``."""
     env_key = f"AI_{capability.upper()}_PROVIDER"
     legacy = getattr(settings, "AI_PROVIDER", "mock")
@@ -48,7 +49,7 @@ def provider_name(capability):
     return name
 
 
-def get_provider(capability):
+def get_provider(capability: str) -> Any:
     """Return an instance of the configured provider for ``capability``.
 
     ``capability`` is one of ``"text"``, ``"vision"``, ``"tts"``.

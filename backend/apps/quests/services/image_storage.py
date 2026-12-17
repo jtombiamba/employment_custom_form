@@ -9,7 +9,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 
 
-def _ensure_bucket():
+def _ensure_bucket() -> None:
     """Create the S3/RustFS bucket if it does not exist yet (idempotent).
 
     No-op for file-system storage (tests).
@@ -27,13 +27,13 @@ def _ensure_bucket():
             raise
 
 
-def store_handwriting_image(key, data):
+def store_handwriting_image(key: str, data: bytes) -> str:
     """Store handwriting image bytes and return the object key."""
     _ensure_bucket()
     return storages["handwriting"].save(key, ContentFile(data))
 
 
-def handwriting_url(key):
+def handwriting_url(key: str) -> str:
     """Return the public URL for a stored handwriting image key."""
     cdn = getattr(settings, "MEDIA_CDN_URL", "")
     if cdn:

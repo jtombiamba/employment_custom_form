@@ -5,19 +5,28 @@ the parent-facing report shapes: global aggregations for the quest overview and
 a personalized, per-recipient breakdown for a single playthrough.
 """
 
+from apps.quests.models import Attempt, Challenge, Playthrough
+from apps.quests.types import (
+    ChallengeAggregateRow,
+    ChallengeReportRow,
+    PlaythroughReport,
+    TopicRow,
+    TopicStats,
+)
 
-def _empty_topic_stats():
+
+def _empty_topic_stats() -> TopicStats:
     return {"attempts": 0, "correct": 0, "retries": 0, "skipped": 0}
 
 
-def _topic_accuracy(stats):
+def _topic_accuracy(stats: TopicStats) -> float:
     answered = stats["attempts"] - stats["skipped"]
     return round(stats["correct"] / answered, 2) if answered else 0
 
 
-def aggregate_topics(attempts):
+def aggregate_topics(attempts: list[Attempt]) -> dict[str, TopicStats]:
     """Return ``{topic: {attempts, correct, retries, skipped}}`` for attempts."""
-    topic_stats = {}
+    topic_stats: dict[str, TopicStats] = {}
     for attempt in attempts:
         topic = attempt.challenge.topic or "sans thème"
         stats = topic_stats.setdefault(topic, _empty_topic_stats())
@@ -31,7 +40,7 @@ def aggregate_topics(attempts):
     return topic_stats
 
 
-def serialize_topics(topic_stats):
+def serialize_topics(topic_stats: dict[str, TopicStats]) -> list[TopicRow]:
     """Flatten topic stats into the API's ``topics`` list with accuracy."""
     return [
         {
@@ -46,9 +55,11 @@ def serialize_topics(topic_stats):
     ]
 
 
-def aggregate_challenges(challenges, attempts):
+def aggregate_challenges(
+    challenges: list[Challenge], attempts: list[Attempt]
+) -> list[ChallengeAggregateRow]:
     """Aggregate attempts per challenge across all recipients (quest overview)."""
-    attempts_by_challenge = {}
+    attempts_by_challenge: dict = {}
     for attempt in attempts:
         attempts_by_challenge.setdefault(attempt.challenge_id, []).append(attempt)
 
@@ -72,18 +83,22 @@ def aggregate_challenges(challenges, attempts):
     return rows
 
 
-def build_playthrough_report(playthrough, challenges, attempts):
+def build_playthrough_report(
+    playthrough: Playthrough,
+    challenges: list[Challenge],
+    attempts: list[Attempt],
+) -> PlaythroughReport:
     """Build a personalized, per-recipient breakdown for one playthrough.
 
     ``attempts`` are assumed to belong to ``playthrough`` and be ordered
     chronologically; ``challenges`` are the challenges of the playthrough's
     quest version.
     """
-    attempts_by_challenge = {}
+    attempts_by_challenge: dict = {}
     for attempt in attempts:
         attempts_by_challenge.setdefault(attempt.challenge_id, []).append(attempt)
 
-    challenge_rows = []
+    challenge_rows: list[ChallengeReportRow] = []
     for challenge in challenges:
         challenge_attempts = attempts_by_challenge.get(challenge.id, [])
         challenge_rows.append(

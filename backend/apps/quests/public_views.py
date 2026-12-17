@@ -1,7 +1,10 @@
+import uuid
+
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -38,7 +41,7 @@ class PublicQuestView(APIView):
 
     permission_classes = (AllowAny,)
 
-    def get(self, request, pin):
+    def get(self, request: Request, pin: str) -> Response:
         version = get_published_version(pin)
         quest = version.quest
         challenges = version.challenges.all().prefetch_related("options")
@@ -85,7 +88,7 @@ class PublicQuestView(APIView):
 class PublicPlaythroughCreateView(APIView):
     permission_classes = (AllowAny,)
 
-    def post(self, request, pin):
+    def post(self, request: Request, pin: str) -> Response:
         version = get_published_version(pin)
         serializer = PlaythroughCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -100,7 +103,7 @@ class PublicPlaythroughCreateView(APIView):
 class PublicAttemptSubmitView(APIView):
     permission_classes = (AllowAny,)
 
-    def post(self, request, playthrough_id):
+    def post(self, request: Request, playthrough_id: uuid.UUID) -> Response:
         playthrough = get_active_playthrough(playthrough_id)
         serializer = AttemptSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -147,7 +150,7 @@ class PublicAttemptSkipView(APIView):
 
     permission_classes = (AllowAny,)
 
-    def post(self, request, playthrough_id):
+    def post(self, request: Request, playthrough_id: uuid.UUID) -> Response:
         playthrough = get_active_playthrough(playthrough_id)
         serializer = AttemptSkipSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -187,7 +190,7 @@ class PublicAttemptSkipView(APIView):
 class PublicPlaythroughCompleteView(APIView):
     permission_classes = (AllowAny,)
 
-    def post(self, request, playthrough_id):
+    def post(self, request: Request, playthrough_id: uuid.UUID) -> Response:
         playthrough = get_active_playthrough(playthrough_id)
         playthrough.status = "completed"
         playthrough.completed_at = timezone.now()

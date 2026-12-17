@@ -5,7 +5,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 
 
-def ensure_audio_bucket():
+def ensure_audio_bucket() -> None:
     """Create the S3/RustFS bucket if it does not exist yet (idempotent).
 
     No-op for file-system storage (tests).
@@ -23,14 +23,14 @@ def ensure_audio_bucket():
             raise
 
 
-def store_audio(key, data):
+def store_audio(key: str, data: bytes) -> str:
     """Store audio bytes and return the object key."""
     ensure_audio_bucket()
     storage = storages["audio"]
     return storage.save(key, ContentFile(data))
 
 
-def audio_url(key):
+def audio_url(key: str) -> str:
     """Return the public URL for a stored audio key."""
     cdn = getattr(settings, "MEDIA_CDN_URL", "")
     if cdn:

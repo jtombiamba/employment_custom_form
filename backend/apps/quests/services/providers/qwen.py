@@ -4,6 +4,8 @@ import base64
 import json
 import logging
 import time
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 import openai
@@ -20,6 +22,7 @@ from apps.quests.services.providers.base import (
     QuestGenerationError,
     TTSSynthesisError,
 )
+from apps.quests.types import ChallengeDict, RecognitionResult
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +51,7 @@ _TTS_RETRY_BACKOFF_SECONDS = 0.5
 _TTS_INVALID_VOICE_MARKER = "Invalid voice"
 
 
-def _log_api_error(provider, capability, exc):
+def _log_api_error(provider: str, capability: str, exc: Exception) -> None:
     """Log HTTP-level details of an OpenAI SDK error at ERROR level."""
     logger.error(
         "AI API HTTP error provider=%s capability=%s type=%s status_code=%s request_id=%s message=%s",
@@ -62,10 +65,12 @@ def _log_api_error(provider, capability, exc):
 
 
 class QwenTextProvider:
-    def __init__(self, client=None):
+    def __init__(self, client: Any = None) -> None:
         self._client = client or qwen_client()
 
-    def generate_challenges(self, *, grade, subject, topic, count):
+    def generate_challenges(
+        self, *, grade: str, subject: str, topic: str, count: int
+    ) -> list[ChallengeDict]:
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
         start = time.monotonic()
@@ -98,10 +103,12 @@ class QwenTextProvider:
 
 
 class QwenVisionProvider:
-    def __init__(self, client=None):
+    def __init__(self, client: Any = None) -> None:
         self._client = client or qwen_vision_client()
 
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
+    def recognize(
+        self, image_bytes: bytes, *, recognition_mode: str, expected_answer: str
+    ) -> RecognitionResult:
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()
@@ -145,14 +152,14 @@ class QwenVisionProvider:
         }
 
 
-def _download_audio(url):
+def _download_audio(url: str) -> bytes:
     """Fetch a signed audio URL and return its bytes."""
     response = httpx.get(url, follow_redirects=True)
     response.raise_for_status()
     return response.content
 
 
-def _is_transient_invalid_voice(exc):
+def _is_transient_invalid_voice(exc: Exception) -> bool:
     """Return True for DashScope's misleading 400 ``Invalid voice`` under load."""
     return getattr(
         exc, "status_code", None
@@ -160,11 +167,13 @@ def _is_transient_invalid_voice(exc):
 
 
 class QwenTTSProvider:
-    def __init__(self, client=None, downloader=None):
+    def __init__(
+        self, client: Any = None, downloader: Callable[[str], bytes] | None = None
+    ) -> None:
         self._client = client or qwen_tts_client()
         self._downloader = downloader or _download_audio
 
-    def synthesize(self, text):
+    def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
         attempt = 0
         while True:

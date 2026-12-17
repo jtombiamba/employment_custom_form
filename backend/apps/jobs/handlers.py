@@ -4,20 +4,25 @@ Handlers are registered via :func:`register` from the apps that own the work
 (e.g. ``apps.quests.tasks``, ``apps.responses.tasks``).
 """
 
-_registry = {}
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+T = TypeVar("T", bound=Callable[..., Any])
+
+_registry: dict[str, Callable[..., Any]] = {}
 
 
-def register(name):
+def register(name: str) -> Callable[[T], T]:
     """Return a decorator that registers the wrapped function under ``name``."""
 
-    def decorator(func):
+    def decorator(func: T) -> T:
         _registry[name] = func
         return func
 
     return decorator
 
 
-def get_handler(name):
+def get_handler(name: str) -> Callable[..., Any]:
     try:
         return _registry[name]
     except KeyError:

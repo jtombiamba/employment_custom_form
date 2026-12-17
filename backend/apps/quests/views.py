@@ -1,9 +1,12 @@
+import uuid
+
 from django.db import models, transaction
-from django.db.models import Count
+from django.db.models import Count, QuerySet
 from django.utils import timezone
-from rest_framework import generics, status
+from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,19 +45,19 @@ from apps.quests.services.report import (
 class QuestListCreateView(generics.ListCreateAPIView):
     permission_classes = (IsAuthenticated,)
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.ModelSerializer]:
         if self.request.method == "POST":
             return QuestCreateSerializer
         return QuestSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Quest]:
         return (
             Quest.objects.filter(owner_id=self.request.user.id, is_archived=False)
             .annotate(versions_count=Count("versions"))
             .prefetch_related("versions__challenges__options")
         )
 
-    def perform_create(self, serializer):
+    def perform_create(self, serializer: QuestCreateSerializer) -> None:
         require_credit(self.request.user.id)
         serializer.save()
 
@@ -65,19 +68,19 @@ class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_field = "id"
     lookup_url_kwarg = "id"
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Quest]:
         return (
             Quest.objects.filter(owner_id=self.request.user.id)
             .annotate(versions_count=Count("versions"))
             .prefetch_related("versions__challenges__options")
         )
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.ModelSerializer]:
         if self.request.method in ("PUT", "PATCH"):
             return QuestUpdateSerializer
         return QuestSerializer
 
-    def perform_destroy(self, instance):
+    def perform_destroy(self, instance: Quest) -> None:
         instance.is_archived = True
         instance.save()
 
@@ -87,7 +90,7 @@ class QuestReportView(APIView):
 
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def get(self, request, id):
+    def get(self, request: Request, id: uuid.UUID) -> Response:
         quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
 
         challenges = get_report_challenges(quest)
@@ -133,7 +136,9 @@ class PlaythroughReportView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
-    def get(self, request, id, playthrough_id):
+    def get(
+        self, request: Request, id: uuid.UUID, playthrough_id: uuid.UUID
+    ) -> Response:
         playthrough = get_owned_playthrough(
             playthrough_id, quest_id=id, user_id=request.user.id
         )
@@ -146,7 +151,7 @@ class QuestVersionListView(generics.ListAPIView):
     permission_classes = (IsAuthenticated, IsQuestOwner)
     serializer_class = QuestVersionSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[QuestVersion]:
         return QuestVersion.objects.filter(
             quest_id=self.kwargs["quest_id"],
             quest__owner_id=self.request.user.id,
@@ -158,7 +163,7 @@ class QuestVersionCreateView(APIView):
 
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def post(self, request, quest_id):
+    def post(self, request: Request, quest_id: uuid.UUID) -> Response:
         quest = generics.get_object_or_404(Quest, id=quest_id, owner_id=request.user.id)
 
         source = (
@@ -212,7 +217,7 @@ class QuestVersionDetailView(generics.RetrieveAPIView):
     lookup_field = "id"
     lookup_url_kwarg = "version_id"
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[QuestVersion]:
         return (
             QuestVersion.objects.filter(
                 quest_id=self.kwargs["quest_id"],
@@ -228,7 +233,9 @@ class QuestVersionPublishView(APIView):
 
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def post(self, request, quest_id, version_id):
+    def post(
+        self, request: Request, quest_id: uuid.UUID, version_id: uuid.UUID
+    ) -> Response:
         version = generics.get_object_or_404(
             QuestVersion.objects.select_related("quest").prefetch_related(
                 "challenges__options"
@@ -272,19 +279,19 @@ class QuestVersionPublishView(APIView):
 class ChallengeListCreateView(generics.ListCreateAPIView):
     permission_classes = (IsAuthenticated, IsQuestOwner, IsDraftVersion)
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.ModelSerializer]:
         if self.request.method == "POST":
             return ChallengeWriteSerializer
         return ChallengeSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Challenge]:
         return Challenge.objects.filter(
             quest_version_id=self.kwargs["version_id"],
             quest_version__quest_id=self.kwargs["quest_id"],
             quest_version__quest__owner_id=self.request.user.id,
         ).prefetch_related("options")
 
-    def perform_create(self, serializer):
+    def perform_create(self, serializer: ChallengeWriteSerializer) -> None:
         version = generics.get_object_or_404(
             QuestVersion,
             id=self.kwargs["version_id"],
@@ -306,12 +313,12 @@ class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_field = "id"
     lookup_url_kwarg = "challenge_id"
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.ModelSerializer]:
         if self.request.method in ("PUT", "PATCH"):
             return ChallengeWriteSerializer
         return ChallengeSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Challenge]:
         return (
             Challenge.objects.filter(
                 quest_version_id=self.kwargs["version_id"],
@@ -326,7 +333,9 @@ class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
 class ChallengeReorderView(APIView):
     permission_classes = (IsAuthenticated, IsQuestOwner)
 
-    def post(self, request, quest_id, version_id):
+    def post(
+        self, request: Request, quest_id: uuid.UUID, version_id: uuid.UUID
+    ) -> Response:
         version = generics.get_object_or_404(
             QuestVersion,
             id=version_id,
@@ -360,7 +369,7 @@ class QuestGenerateView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = QuestGenerateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

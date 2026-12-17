@@ -1,11 +1,13 @@
 """Read-only DB query helpers for the public quest play API."""
 
+import uuid
+
 from rest_framework.exceptions import NotFound, PermissionDenied
 
-from apps.quests.models import Attempt, Challenge, Playthrough, QuestVersion
+from apps.quests.models import Attempt, Challenge, Playthrough, Quest, QuestVersion
 
 
-def get_published_version(pin):
+def get_published_version(pin: str) -> QuestVersion:
     """Return the published, non-archived quest version for ``pin``."""
     try:
         return QuestVersion.objects.select_related("quest").get(
@@ -17,7 +19,7 @@ def get_published_version(pin):
         raise NotFound("Quête introuvable.") from None
 
 
-def get_active_playthrough(playthrough_id):
+def get_active_playthrough(playthrough_id: uuid.UUID) -> Playthrough:
     """Return an in-progress playthrough or raise the matching API error."""
     try:
         playthrough = Playthrough.objects.select_related("quest", "quest_version").get(
@@ -30,19 +32,21 @@ def get_active_playthrough(playthrough_id):
     return playthrough
 
 
-def get_challenge(playthrough, challenge_id):
+def get_challenge(
+    playthrough: Playthrough, challenge_id: uuid.UUID
+) -> Challenge | None:
     """Return the challenge belonging to the playthrough's version, if any."""
     return Challenge.objects.filter(
         id=challenge_id, quest_version=playthrough.quest_version
     ).first()
 
 
-def count_previous_attempts(playthrough, challenge):
+def count_previous_attempts(playthrough: Playthrough, challenge: Challenge) -> int:
     """Return how many attempts already exist for this challenge."""
     return Attempt.objects.filter(playthrough=playthrough, challenge=challenge).count()
 
 
-def get_report_challenges(quest):
+def get_report_challenges(quest: Quest) -> list[Challenge]:
     """Return the challenges of the latest published version, if any."""
     published = (
         quest.versions.filter(status="published").order_by("-version_number").first()
@@ -50,7 +54,7 @@ def get_report_challenges(quest):
     return list(published.challenges.all()) if published else []
 
 
-def get_report_attempts(quest):
+def get_report_attempts(quest: Quest) -> list[Attempt]:
     """Return every attempt recorded against a quest's challenges."""
     return list(
         Attempt.objects.filter(challenge__quest_version__quest=quest).select_related(
@@ -59,12 +63,14 @@ def get_report_attempts(quest):
     )
 
 
-def get_report_playthroughs(quest):
+def get_report_playthroughs(quest: Quest) -> list[Playthrough]:
     """Return every playthrough of a quest (completed or in progress)."""
     return list(quest.playthroughs.all())
 
 
-def get_owned_playthrough(playthrough_id, *, quest_id, user_id):
+def get_owned_playthrough(
+    playthrough_id: uuid.UUID, *, quest_id: uuid.UUID, user_id: uuid.UUID
+) -> Playthrough:
     """Return a playthrough owned by ``user_id`` or raise NotFound."""
     try:
         return Playthrough.objects.select_related("quest", "quest_version").get(
@@ -74,7 +80,7 @@ def get_owned_playthrough(playthrough_id, *, quest_id, user_id):
         raise NotFound("Partie introuvable.") from None
 
 
-def get_playthrough_challenges(playthrough):
+def get_playthrough_challenges(playthrough: Playthrough) -> list[Challenge]:
     """Return the challenges of the playthrough's version, ordered by index."""
     version = playthrough.quest_version
     if version is None:
@@ -88,7 +94,7 @@ def get_playthrough_challenges(playthrough):
     return list(version.challenges.all().order_by("order_index"))
 
 
-def get_playthrough_attempts(playthrough):
+def get_playthrough_attempts(playthrough: Playthrough) -> list[Attempt]:
     """Return a playthrough's attempts chronologically, with their challenge."""
     return list(
         Attempt.objects.filter(playthrough=playthrough)

@@ -8,7 +8,7 @@ import httpx
 from django.conf import settings
 from openai import OpenAI
 
-_clients = {}
+_clients: dict = {}
 
 # TTS is fired in bursts (narration + hint per challenge), so give the client
 # more retry headroom than the OpenAI SDK default (2) to ride out DashScope
@@ -22,7 +22,7 @@ _TTS_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 _VISION_TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 
 
-def qwen_client():
+def qwen_client() -> OpenAI:
     if "qwen" not in _clients:
         _clients["qwen"] = OpenAI(
             api_key=settings.QWEN_API_KEY,
@@ -31,7 +31,7 @@ def qwen_client():
     return _clients["qwen"]
 
 
-def qwen_vision_client():
+def qwen_vision_client() -> OpenAI:
     if "qwen_vision" not in _clients:
         _clients["qwen_vision"] = OpenAI(
             api_key=settings.QWEN_API_KEY,
@@ -41,7 +41,7 @@ def qwen_vision_client():
     return _clients["qwen_vision"]
 
 
-def qwen_tts_client():
+def qwen_tts_client() -> OpenAI:
     if "qwen_tts" not in _clients:
         _clients["qwen_tts"] = OpenAI(
             api_key=settings.QWEN_API_KEY,
@@ -52,7 +52,7 @@ def qwen_tts_client():
     return _clients["qwen_tts"]
 
 
-def gemini_client():
+def gemini_client() -> OpenAI:
     if "gemini" not in _clients:
         _clients["gemini"] = OpenAI(
             api_key=settings.GEMINI_API_KEY,
@@ -61,7 +61,7 @@ def gemini_client():
     return _clients["gemini"]
 
 
-def gemini_vision_client():
+def gemini_vision_client() -> OpenAI:
     if "gemini_vision" not in _clients:
         _clients["gemini_vision"] = OpenAI(
             api_key=settings.GEMINI_API_KEY,

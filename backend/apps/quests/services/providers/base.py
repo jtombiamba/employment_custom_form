@@ -2,11 +2,13 @@
 
 from typing import Protocol
 
+from apps.quests.types import ChallengeDict, RecognitionResult
+
 
 class AIProviderError(Exception):
     """Base class for AI provider failures, carrying the upstream HTTP status."""
 
-    def __init__(self, message, *, status_code=None):
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
 
@@ -38,19 +40,23 @@ class CircuitOpenError(AIProviderError):
 class TextProvider(Protocol):
     """Generates quest challenges from a natural-language request."""
 
-    def generate_challenges(self, *, grade, subject, topic, count):
+    def generate_challenges(
+        self, *, grade: str, subject: str, topic: str, count: int
+    ) -> list[ChallengeDict]:
         """Return a list of challenge dicts."""
 
 
 class VisionProvider(Protocol):
     """Recognizes handwritten text from an image."""
 
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
+    def recognize(
+        self, image_bytes: bytes, *, recognition_mode: str, expected_answer: str
+    ) -> RecognitionResult:
         """Return ``{"transcribed_text": str, "confidence": float}``."""
 
 
 class TTSProvider(Protocol):
     """Synthesizes speech from text."""
 
-    def synthesize(self, text):
+    def synthesize(self, text: str) -> bytes:
         """Return raw audio bytes."""

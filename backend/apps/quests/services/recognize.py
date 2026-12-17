@@ -10,13 +10,16 @@ from apps.quests.services.providers.base import (
     VisionUnavailable,
 )
 from apps.quests.services.providers.breaker import get_breaker
+from apps.quests.types import RecognitionResult
 
 __all__ = ["HandwritingRecognitionError", "recognize"]
 
 logger = logging.getLogger(__name__)
 
 
-def recognize(image_bytes, *, recognition_mode, expected_answer):
+def recognize(
+    image_bytes: bytes, *, recognition_mode: str, expected_answer: str
+) -> RecognitionResult:
     provider = provider_name("vision")
     size = len(image_bytes) if image_bytes else 0
     logger.info(

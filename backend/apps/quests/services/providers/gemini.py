@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import time
+from typing import Any
 
 import openai
 from django.conf import settings
@@ -14,6 +15,7 @@ from apps.quests.services.providers.base import (
     HandwritingRecognitionError,
     QuestGenerationError,
 )
+from apps.quests.types import ChallengeDict, RecognitionResult
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,7 @@ _RECOGNITION_PROMPT = (
 )
 
 
-def _log_api_error(provider, capability, exc):
+def _log_api_error(provider: str, capability: str, exc: Exception) -> None:
     """Log HTTP-level details of an OpenAI SDK error at ERROR level."""
     logger.error(
         "AI API HTTP error provider=%s capability=%s type=%s status_code=%s request_id=%s message=%s",
@@ -52,12 +54,12 @@ _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 _TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
 
 
-def _repair_json(text):
+def _repair_json(text: str) -> str:
     """Remove trailing commas (the most common LLM JSON mistake)."""
     return _TRAILING_COMMA_RE.sub(r"\1", text)
 
 
-def _parse_challenges(content):
+def _parse_challenges(content: str) -> list[dict[str, Any]]:
     """Extract the ``challenges`` list from a Gemini JSON response.
 
     Gemini sometimes wraps the JSON in Markdown code fences or emits invalid
@@ -93,10 +95,12 @@ def _parse_challenges(content):
 
 
 class GeminiTextProvider:
-    def __init__(self, client=None):
+    def __init__(self, client: Any = None) -> None:
         self._client = client or gemini_client()
 
-    def generate_challenges(self, *, grade, subject, topic, count):
+    def generate_challenges(
+        self, *, grade: str, subject: str, topic: str, count: int
+    ) -> list[ChallengeDict]:
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
         start = time.monotonic()
@@ -130,10 +134,12 @@ class GeminiTextProvider:
 
 
 class GeminiVisionProvider:
-    def __init__(self, client=None):
+    def __init__(self, client: Any = None) -> None:
         self._client = client or gemini_vision_client()
 
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
+    def recognize(
+        self, image_bytes: bytes, *, recognition_mode: str, expected_answer: str
+    ) -> RecognitionResult:
         image_b64 = base64.b64encode(image_bytes).decode()
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()

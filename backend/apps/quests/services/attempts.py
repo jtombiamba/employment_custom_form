@@ -3,14 +3,16 @@
 import logging
 
 from django.conf import settings
+from django.core.files.uploadedfile import UploadedFile
 
 from apps.accounts.services.credits import require_credit
-from apps.quests.models import Attempt
+from apps.quests.models import Attempt, Challenge, Playthrough
 from apps.quests.selectors import count_previous_attempts
 from apps.quests.services.errors import ImageRequiredError, ImageTooLargeError
 from apps.quests.services.grading import grade_answer
 from apps.quests.services.image_storage import store_handwriting_image
 from apps.quests.services.recognize import recognize
+from apps.quests.types import AttemptResult
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +25,13 @@ CORRECT_FEEDBACK = "Bravo, bonne réponse ! 🎉"
 WRONG_FEEDBACK = "Pas tout à fait, réessaie ! 💪"
 
 
-def submit_attempt(*, playthrough, challenge, answer, image=None):
+def submit_attempt(
+    *,
+    playthrough: Playthrough,
+    challenge: Challenge,
+    answer: str,
+    image: UploadedFile | None = None,
+) -> AttemptResult:
     """Grade and record an answer, returning the response payload.
 
     Raises :class:`~apps.quests.services.errors.PublicQuestError` subclasses
@@ -82,7 +90,7 @@ def submit_attempt(*, playthrough, challenge, answer, image=None):
     }
 
 
-def _auto_fail(playthrough, challenge):
+def _auto_fail(playthrough: Playthrough, challenge: Challenge) -> AttemptResult:
     """Reveal the answer without recording another attempt once the limit hit."""
     return {
         "is_correct": False,
@@ -95,7 +103,7 @@ def _auto_fail(playthrough, challenge):
     }
 
 
-def _store_image_best_effort(attempt, image_bytes):
+def _store_image_best_effort(attempt: Attempt, image_bytes: bytes) -> None:
     """Persist the handwriting photo when enabled; never fail the request."""
     if not getattr(settings, "STORE_HANDWRITING_IMAGES", False):
         return

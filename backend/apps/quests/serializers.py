@@ -1,3 +1,5 @@
+from typing import Any
+
 from rest_framework import serializers
 
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
@@ -69,7 +71,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "quest_version_id")
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs.get("input_type") == "dictee":
             display_text = (attrs.get("display_text") or "").strip()
             spoken_text = (attrs.get("spoken_text") or "").strip()
@@ -89,14 +91,14 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
             attrs.setdefault("recognition_mode", "word_text")
         return attrs
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> Challenge:
         options_data = validated_data.pop("options", [])
         challenge = Challenge.objects.create(**validated_data)
         for option_data in options_data:
             ChallengeOption.objects.create(challenge=challenge, **option_data)
         return challenge
 
-    def update(self, instance, validated_data):
+    def update(self, instance: Challenge, validated_data: dict[str, Any]) -> Challenge:
         options_data = validated_data.pop("options", None)
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -172,11 +174,11 @@ class QuestSerializer(serializers.ModelSerializer):
             "published_at",
         )
 
-    def get_versions_count(self, obj):
+    def get_versions_count(self, obj: Quest) -> int:
         count = getattr(obj, "versions_count", None)
         return count if count is not None else obj.versions.count()
 
-    def get_latest_version(self, obj):
+    def get_latest_version(self, obj: Quest) -> dict[str, Any] | None:
         versions = list(obj.versions.all())
         if versions:
             return QuestVersionSerializer(versions[0]).data
@@ -208,7 +210,7 @@ class QuestCreateSerializer(serializers.ModelSerializer):
             "published_at",
         )
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> Quest:
         validated_data["owner_id"] = self.context["request"].user.id
         quest = super().create(validated_data)
         QuestVersion.objects.create(quest=quest)

@@ -8,7 +8,7 @@ from apps.quests.services.tts import TTSUnavailable, synthesize
 logger = logging.getLogger(__name__)
 
 
-def _synthesize_and_store(text, key):
+def _synthesize_and_store(text: str, key: str) -> str:
     """Synthesize ``text`` and store it under ``key``, returning the key.
 
     Returns an empty string when there is no text or TTS is unconfigured
@@ -28,7 +28,7 @@ def _synthesize_and_store(text, key):
 
 
 @register("quests.generate_challenge_audio")
-def generate_challenge_audio(challenge_id):
+def generate_challenge_audio(challenge_id: str) -> dict[str, str] | str:
     """Synthesize narration and hint audio for a challenge and store them.
 
     When no real TTS provider is configured (mock), synthesis is skipped and

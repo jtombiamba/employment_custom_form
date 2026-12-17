@@ -1,8 +1,10 @@
 """Deterministic offline providers (default in dev/tests)."""
 
 import logging
+from typing import Any
 
 from apps.quests.services.providers.base import TTSSynthesisError
+from apps.quests.types import ChallengeDict, RecognitionResult
 
 logger = logging.getLogger(__name__)
 
@@ -65,12 +67,14 @@ READING_TEMPLATES = [
 ]
 
 
-def _normalize_alias(answer):
+def _normalize_alias(answer: Any) -> list[str]:
     """Return a numeric alias list for numeric answers, else empty."""
     return [answer] if str(answer).isdigit() else []
 
 
-def _challenge_from_template(template, subject, order_index):
+def _challenge_from_template(
+    template: dict[str, Any], subject: str, order_index: int
+) -> ChallengeDict:
     if subject == "reading":
         return {
             "order_index": order_index,
@@ -105,7 +109,9 @@ def _challenge_from_template(template, subject, order_index):
 
 
 class MockTextProvider:
-    def generate_challenges(self, *, grade, subject, topic, count):
+    def generate_challenges(
+        self, *, grade: str, subject: str, topic: str, count: int
+    ) -> list[ChallengeDict]:
         logger.info("AI text call provider=mock (no external call)")
         subjects = {
             "math": ["math"],
@@ -126,7 +132,9 @@ class MockTextProvider:
 
 
 class MockVisionProvider:
-    def recognize(self, image_bytes, *, recognition_mode, expected_answer):
+    def recognize(
+        self, image_bytes: bytes, *, recognition_mode: str, expected_answer: str
+    ) -> RecognitionResult:
         logger.info("AI vision call provider=mock (no external call)")
         return {
             "transcribed_text": expected_answer,
@@ -135,6 +143,6 @@ class MockVisionProvider:
 
 
 class MockTTSProvider:
-    def synthesize(self, text):
+    def synthesize(self, text: str) -> bytes:
         logger.info("AI tts call provider=mock (no external call)")
         raise TTSSynthesisError("TTS indisponible (mode mock)")

@@ -6,13 +6,16 @@ import time
 from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import CircuitOpenError, QuestGenerationError
 from apps.quests.services.providers.breaker import get_breaker
+from apps.quests.types import ChallengeDict
 
 __all__ = ["QuestGenerationError", "generate_challenges"]
 
 logger = logging.getLogger(__name__)
 
 
-def generate_challenges(*, grade, subject, topic, count):
+def generate_challenges(
+    *, grade: str, subject: str, topic: str, count: int
+) -> list[ChallengeDict]:
     provider = provider_name("text")
     logger.info(
         "AI text request provider=%s grade=%s subject=%s topic=%s count=%s",
