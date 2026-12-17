@@ -5,10 +5,11 @@ import pytest
 from django.test import override_settings
 
 from apps.quests.services.providers import get_provider, provider_name
-from apps.quests.services.providers.base import TTSSynthesisError
+from apps.quests.services.providers.base import QuestGenerationError, TTSSynthesisError
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
     GeminiVisionProvider,
+    _parse_challenges,
 )
 from apps.quests.services.providers.mock import MockTextProvider
 from apps.quests.services.providers.qwen import (
@@ -107,9 +108,30 @@ def test_gemini_text_request_shape():
 
     kwargs = client.chat_kwargs
     assert kwargs["model"] == "gemini-2.5-flash-lite"
+    assert kwargs["response_format"] == {"type": "json_object"}
     messages = kwargs["messages"]
     assert messages[0]["role"] == "system"
     assert messages[1]["role"] == "user"
+
+
+def test_gemini_parser_strips_code_fences():
+    content = '```json\n{"challenges": [{"subject": "math"}]}\n```'
+    assert _parse_challenges(content) == [{"subject": "math"}]
+
+
+def test_gemini_parser_repairs_trailing_comma():
+    content = '{"challenges": [{"subject": "math",},],}'
+    assert _parse_challenges(content) == [{"subject": "math"}]
+
+
+def test_gemini_parser_rejects_missing_challenges_key():
+    with pytest.raises(QuestGenerationError):
+        _parse_challenges('{"not_challenges": []}')
+
+
+def test_gemini_parser_rejects_no_json():
+    with pytest.raises(QuestGenerationError):
+        _parse_challenges("pas de json ici")
 
 
 @override_settings(AI_MOCK=False, GEMINI_VL_MODEL="gemini-2.5-flash-lite")

@@ -3,6 +3,7 @@
 import base64
 import json
 import logging
+import re
 import time
 
 import openai
@@ -47,20 +48,43 @@ def _log_api_error(provider, capability, exc):
     )
 
 
+_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
+_TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+
+
+def _repair_json(text):
+    """Remove trailing commas (the most common LLM JSON mistake)."""
+    return _TRAILING_COMMA_RE.sub(r"\1", text)
+
+
 def _parse_challenges(content):
     """Extract the ``challenges`` list from a Gemini JSON response.
 
-    Gemini sometimes wraps the JSON in Markdown code fences, so we locate the
-    outermost JSON object before decoding.
+    Gemini sometimes wraps the JSON in Markdown code fences or emits invalid
+    JSON (e.g. trailing commas), so we strip fences, extract the outermost
+    object, and fall back to a repaired decode before giving up.
     """
-    start = content.find("{")
-    end = content.rfind("}")
+    text = content.strip()
+    fence = _CODE_FENCE_RE.search(text)
+    if fence:
+        text = fence.group(1).strip()
+    start = text.find("{")
+    end = text.rfind("}")
     if start == -1 or end <= start:
         raise QuestGenerationError("Réponse Gemini invalide (aucun JSON retourné)")
-    try:
-        data = json.loads(content[start : end + 1])
-    except json.JSONDecodeError as exc:
-        raise QuestGenerationError(f"Réponse Gemini invalide: {exc}") from exc
+    candidates = [text[start : end + 1]]
+    repaired = _repair_json(candidates[0])
+    if repaired != candidates[0]:
+        candidates.append(repaired)
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+            break
+        except json.JSONDecodeError:
+            continue
+    else:
+        logger.error("Gemini returned unparseable JSON content=%r", content[:500])
+        raise QuestGenerationError("Réponse Gemini invalide (JSON malformé)")
     if not isinstance(data, dict) or "challenges" not in data:
         raise QuestGenerationError(
             "Réponse Gemini invalide (clé « challenges » manquante)"
@@ -84,6 +108,7 @@ class GeminiTextProvider:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
+                response_format={"type": "json_object"},
             )
         except openai.OpenAIError as exc:
             _log_api_error("gemini", "text", exc)
