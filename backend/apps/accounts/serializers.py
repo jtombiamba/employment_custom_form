@@ -21,8 +21,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "email", "first_name", "last_name", "created_at")
-        read_only_fields = ("id", "created_at")
+        fields = ("id", "email", "first_name", "last_name", "credits", "created_at")
+        read_only_fields = ("id", "credits", "created_at")
 
 
 class LoginSerializer(TokenObtainPairSerializer):

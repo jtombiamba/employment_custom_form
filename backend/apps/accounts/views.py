@@ -16,6 +16,7 @@ from apps.accounts.serializers import (
     RegisterSerializer,
     UserSerializer,
 )
+from apps.accounts.services.credits import topup
 
 User = get_user_model()
 
@@ -118,3 +119,13 @@ class MeView(APIView):
     def get(self, request):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+
+class TopupView(APIView):
+    """Reset the caller's credit balance (beta: no payment, 24h cooldown)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        topup(request.user)
+        return Response(UserSerializer(request.user).data)

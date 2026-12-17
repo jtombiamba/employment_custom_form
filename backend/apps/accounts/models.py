@@ -7,6 +7,8 @@ from django.db import models
 
 from utils.models import TimestampMixin, UUIDMixin
 
+DEFAULT_CREDITS = 100
+
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -31,6 +33,9 @@ class User(UUIDMixin, TimestampMixin, AbstractBaseUser, PermissionsMixin):
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+
+    credits = models.PositiveIntegerField(default=DEFAULT_CREDITS)
+    last_topup_at = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
 

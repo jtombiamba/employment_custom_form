@@ -8,6 +8,7 @@ from apps.accounts.views import (
     RefreshTokenView,
     RegisterView,
     SessionView,
+    TopupView,
 )
 
 urlpatterns = [
@@ -17,5 +18,6 @@ urlpatterns = [
     path("session/", SessionView.as_view(), name="auth-session"),
     path("logout/", LogoutView.as_view(), name="auth-logout"),
     path("me/", MeView.as_view(), name="auth-me"),
+    path("topup/", TopupView.as_view(), name="auth-topup"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
 ]
