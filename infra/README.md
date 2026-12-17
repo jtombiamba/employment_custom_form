@@ -141,6 +141,7 @@ Celery services from starting before PostgreSQL is ready.
 | `FRONTEND_URL` | Public frontend URL |
 | `VITE_API_BASE_URL` | API base URL for frontend |
 | `VITE_NARRATION_TIMEOUT_MS` | Narration media-fetch fallback timeout (ms), default 3000 |
+| `VITE_FEATURES` | Feature set exposed by the frontend: `all`, `forms`, or `quests` (default `all`) |
 | `DEPLOY_HOST` | Production server hostname |
 | `DEPLOY_USER` | SSH user for deployment |
 | `DEPLOY_SSH_KEY` | SSH private key for deployment |

@@ -106,6 +106,7 @@ services:
       - rustfs
     environment:
       VITE_API_BASE_URL: /api
+      VITE_FEATURES: ${VITE_FEATURES:-all}
     ports:
       - "3000:80"
 
