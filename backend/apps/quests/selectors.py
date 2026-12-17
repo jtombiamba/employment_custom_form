@@ -40,3 +40,58 @@ def get_challenge(playthrough, challenge_id):
 def count_previous_attempts(playthrough, challenge):
     """Return how many attempts already exist for this challenge."""
     return Attempt.objects.filter(playthrough=playthrough, challenge=challenge).count()
+
+
+def get_report_challenges(quest):
+    """Return the challenges of the latest published version, if any."""
+    published = (
+        quest.versions.filter(status="published").order_by("-version_number").first()
+    )
+    return list(published.challenges.all()) if published else []
+
+
+def get_report_attempts(quest):
+    """Return every attempt recorded against a quest's challenges."""
+    return list(
+        Attempt.objects.filter(challenge__quest_version__quest=quest).select_related(
+            "challenge"
+        )
+    )
+
+
+def get_report_playthroughs(quest):
+    """Return every playthrough of a quest (completed or in progress)."""
+    return list(quest.playthroughs.all())
+
+
+def get_owned_playthrough(playthrough_id, *, quest_id, user_id):
+    """Return a playthrough owned by ``user_id`` or raise NotFound."""
+    try:
+        return Playthrough.objects.select_related("quest", "quest_version").get(
+            id=playthrough_id, quest_id=quest_id, quest__owner_id=user_id
+        )
+    except Playthrough.DoesNotExist:
+        raise NotFound("Partie introuvable.") from None
+
+
+def get_playthrough_challenges(playthrough):
+    """Return the challenges of the playthrough's version, ordered by index."""
+    version = playthrough.quest_version
+    if version is None:
+        version = (
+            playthrough.quest.versions.filter(status="published")
+            .order_by("-version_number")
+            .first()
+        )
+    if version is None:
+        return []
+    return list(version.challenges.all().order_by("order_index"))
+
+
+def get_playthrough_attempts(playthrough):
+    """Return a playthrough's attempts chronologically, with their challenge."""
+    return list(
+        Attempt.objects.filter(playthrough=playthrough)
+        .select_related("challenge")
+        .order_by("created_at", "id")
+    )

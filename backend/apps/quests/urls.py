@@ -8,6 +8,11 @@ urlpatterns = [
     path("<uuid:id>/", views.QuestDetailView.as_view(), name="quest-detail"),
     path("<uuid:id>/report/", views.QuestReportView.as_view(), name="quest-report"),
     path(
+        "<uuid:id>/playthroughs/<uuid:playthrough_id>/report/",
+        views.PlaythroughReportView.as_view(),
+        name="playthrough-report",
+    ),
+    path(
         "<uuid:quest_id>/versions/",
         views.QuestVersionListView.as_view(),
         name="quest-version-list",

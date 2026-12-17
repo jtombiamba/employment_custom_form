@@ -10,8 +10,16 @@ from rest_framework.views import APIView
 from apps.accounts.services.credits import refund_credit, require_credit
 from apps.jobs.service import enqueue
 from apps.jobs.tasks import run_due_jobs
-from apps.quests.models import Attempt, Challenge, ChallengeOption, Quest, QuestVersion
+from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
+from apps.quests.selectors import (
+    get_owned_playthrough,
+    get_playthrough_attempts,
+    get_playthrough_challenges,
+    get_report_attempts,
+    get_report_challenges,
+    get_report_playthroughs,
+)
 from apps.quests.serializers import (
     ChallengeReorderSerializer,
     ChallengeSerializer,
@@ -23,6 +31,12 @@ from apps.quests.serializers import (
     QuestVersionSerializer,
 )
 from apps.quests.services.ai import generate_challenges
+from apps.quests.services.report import (
+    aggregate_challenges,
+    aggregate_topics,
+    build_playthrough_report,
+    serialize_topics,
+)
 
 
 class QuestListCreateView(generics.ListCreateAPIView):
@@ -76,54 +90,11 @@ class QuestReportView(APIView):
     def get(self, request, id):
         quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
 
-        published = (
-            quest.versions.filter(status="published")
-            .order_by("-version_number")
-            .first()
-        )
-        challenges = list(published.challenges.all()) if published else []
-        attempts = list(
-            Attempt.objects.filter(
-                challenge__quest_version__quest=quest
-            ).select_related("challenge")
-        )
-        playthroughs = list(quest.playthroughs.all())
+        challenges = get_report_challenges(quest)
+        attempts = get_report_attempts(quest)
+        playthroughs = get_report_playthroughs(quest)
 
         completed = [p for p in playthroughs if p.status == "completed"]
-
-        # Per-topic aggregation
-        topic_stats = {}
-        for attempt in attempts:
-            topic = attempt.challenge.topic or "sans thème"
-            stats = topic_stats.setdefault(
-                topic, {"attempts": 0, "correct": 0, "retries": 0, "skipped": 0}
-            )
-            stats["attempts"] += 1
-            if attempt.skipped:
-                stats["skipped"] += 1
-            elif attempt.is_correct:
-                stats["correct"] += 1
-            else:
-                stats["retries"] += 1
-
-        # Per-challenge aggregation
-        challenge_stats = []
-        for challenge in challenges:
-            challenge_attempts = [a for a in attempts if a.challenge_id == challenge.id]
-            correct = sum(1 for a in challenge_attempts if a.is_correct)
-            skipped = sum(1 for a in challenge_attempts if a.skipped)
-            challenge_stats.append(
-                {
-                    "id": str(challenge.id),
-                    "display_text": challenge.display_text,
-                    "topic": challenge.topic,
-                    "input_type": challenge.input_type,
-                    "attempts": len(challenge_attempts),
-                    "correct": correct,
-                    "retries": len(challenge_attempts) - correct - skipped,
-                    "skipped": skipped,
-                }
-            )
 
         total_points = sum(c.points for c in challenges)
         average_score = (
@@ -141,28 +112,34 @@ class QuestReportView(APIView):
                 "completed_count": len(completed),
                 "average_score": average_score,
                 "total_points": total_points,
-                "topics": [
+                "topics": serialize_topics(aggregate_topics(attempts)),
+                "challenges": aggregate_challenges(challenges, attempts),
+                "playthroughs": [
                     {
-                        "topic": topic,
-                        "attempts": stats["attempts"],
-                        "correct": stats["correct"],
-                        "retries": stats["retries"],
-                        "skipped": stats["skipped"],
-                        "accuracy": (
-                            round(
-                                stats["correct"]
-                                / (stats["attempts"] - stats["skipped"]),
-                                2,
-                            )
-                            if (stats["attempts"] - stats["skipped"])
-                            else 0
-                        ),
+                        "id": str(p.id),
+                        "child_name": p.child_name,
+                        "status": p.status,
+                        "score": p.score,
+                        "completed_at": p.completed_at,
                     }
-                    for topic, stats in topic_stats.items()
+                    for p in playthroughs
                 ],
-                "challenges": challenge_stats,
             }
         )
+
+
+class PlaythroughReportView(APIView):
+    """Personalized, per-recipient breakdown of a single child's playthrough."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, id, playthrough_id):
+        playthrough = get_owned_playthrough(
+            playthrough_id, quest_id=id, user_id=request.user.id
+        )
+        challenges = get_playthrough_challenges(playthrough)
+        attempts = get_playthrough_attempts(playthrough)
+        return Response(build_playthrough_report(playthrough, challenges, attempts))
 
 
 class QuestVersionListView(generics.ListAPIView):
