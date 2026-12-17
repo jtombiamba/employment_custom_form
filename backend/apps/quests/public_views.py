@@ -1,17 +1,22 @@
 from django.utils import timezone
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.quests.models import Attempt, Challenge, Playthrough, QuestVersion
+from apps.quests.models import Attempt, Playthrough
+from apps.quests.selectors import (
+    get_active_playthrough,
+    get_challenge,
+    get_published_version,
+)
+from apps.quests.services.attempts import submit_attempt
 from apps.quests.services.audio_storage import audio_url
-from apps.quests.services.grading import grade_answer
+from apps.quests.services.errors import PublicQuestError
 from apps.quests.services.recognize import (
     HandwritingRecognitionError,
     VisionUnavailable,
-    recognize,
 )
 
 
@@ -34,7 +39,7 @@ class PublicQuestView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request, pin):
-        version = self._get_version(pin)
+        version = get_published_version(pin)
         quest = version.quest
         challenges = version.challenges.all().prefetch_related("options")
         return Response(
@@ -76,23 +81,12 @@ class PublicQuestView(APIView):
             }
         )
 
-    @staticmethod
-    def _get_version(pin):
-        try:
-            return QuestVersion.objects.select_related("quest").get(
-                share_pin=pin,
-                status="published",
-                quest__is_archived=False,
-            )
-        except QuestVersion.DoesNotExist:
-            raise NotFound("Quête introuvable.")
-
 
 class PublicPlaythroughCreateView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request, pin):
-        version = PublicQuestView._get_version(pin)
+        version = get_published_version(pin)
         serializer = PlaythroughCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         playthrough = Playthrough.objects.create(
@@ -107,87 +101,40 @@ class PublicAttemptSubmitView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request, playthrough_id):
-        playthrough = self._get_playthrough(playthrough_id)
+        playthrough = get_active_playthrough(playthrough_id)
         serializer = AttemptSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        challenge = Challenge.objects.filter(
-            id=serializer.validated_data["challenge_id"],
-            quest_version=playthrough.quest_version,
-        ).first()
+        challenge = get_challenge(
+            playthrough, serializer.validated_data["challenge_id"]
+        )
         if challenge is None:
             raise NotFound("Défi introuvable.")
 
-        transcribed_text = None
-        answer = serializer.validated_data["answer"]
-
-        if challenge.input_type in ("handwriting_pad", "dictee"):
-            image = request.FILES.get("image")
-            if image is None:
-                raise ValidationError("Une image manuscrite est requise.")
-            try:
-                result = recognize(
-                    image.read(),
-                    recognition_mode=challenge.recognition_mode,
-                    expected_answer=challenge.expected_answer,
-                )
-            except VisionUnavailable as exc:
-                return Response(
-                    {"detail": str(exc), "code": "AI_UNAVAILABLE"},
-                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
-            except HandwritingRecognitionError as exc:
-                raise ValidationError(str(exc))
-            transcribed_text = result["transcribed_text"]
-            answer = transcribed_text
-
-        is_correct = grade_answer(challenge, answer)
-
-        previous_attempts = Attempt.objects.filter(
-            playthrough=playthrough, challenge=challenge
-        )
-        retry_count = previous_attempts.count()
-        points_awarded = challenge.points if is_correct else 0
-
-        Attempt.objects.create(
-            playthrough=playthrough,
-            challenge=challenge,
-            is_correct=is_correct,
-            answered_value=answer,
-            points_awarded=points_awarded,
-            retry_count=retry_count,
-        )
-
-        if is_correct:
-            playthrough.score += points_awarded
-            playthrough.save(update_fields=["score"])
-
-        return Response(
-            {
-                "is_correct": is_correct,
-                "points_awarded": points_awarded,
-                "score": playthrough.score,
-                "transcribed_text": transcribed_text,
-                "correct_answer": challenge.expected_answer if not is_correct else None,
-                "feedback": (
-                    "Bravo, bonne réponse ! 🎉"
-                    if is_correct
-                    else "Pas tout à fait, réessaie ! 💪"
-                ),
-            }
-        )
-
-    @staticmethod
-    def _get_playthrough(playthrough_id):
         try:
-            playthrough = Playthrough.objects.select_related(
-                "quest", "quest_version"
-            ).get(id=playthrough_id)
-        except Playthrough.DoesNotExist:
-            raise NotFound("Partie introuvable.")
-        if playthrough.status == "completed":
-            raise PermissionDenied("Cette partie est déjà terminée.")
-        return playthrough
+            result = submit_attempt(
+                playthrough=playthrough,
+                challenge=challenge,
+                answer=serializer.validated_data["answer"],
+                image=request.FILES.get("image"),
+            )
+        except VisionUnavailable as exc:
+            return Response(
+                {"detail": str(exc), "code": "AI_UNAVAILABLE"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except HandwritingRecognitionError as exc:
+            return Response(
+                {"detail": str(exc), "code": "HANDWRITING_RECOGNITION_FAILED"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except PublicQuestError as exc:
+            return Response(
+                {"detail": exc.detail, "code": exc.code},
+                status=exc.status_code,
+            )
+
+        return Response(result)
 
 
 class PublicAttemptSkipView(APIView):
@@ -201,14 +148,13 @@ class PublicAttemptSkipView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request, playthrough_id):
-        playthrough = PublicAttemptSubmitView._get_playthrough(playthrough_id)
+        playthrough = get_active_playthrough(playthrough_id)
         serializer = AttemptSkipSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        challenge = Challenge.objects.filter(
-            id=serializer.validated_data["challenge_id"],
-            quest_version=playthrough.quest_version,
-        ).first()
+        challenge = get_challenge(
+            playthrough, serializer.validated_data["challenge_id"]
+        )
         if challenge is None:
             raise NotFound("Défi introuvable.")
 
@@ -242,7 +188,7 @@ class PublicPlaythroughCompleteView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request, playthrough_id):
-        playthrough = PublicAttemptSubmitView._get_playthrough(playthrough_id)
+        playthrough = get_active_playthrough(playthrough_id)
         playthrough.status = "completed"
         playthrough.completed_at = timezone.now()
         playthrough.save(update_fields=["status", "completed_at"])

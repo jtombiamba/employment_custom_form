@@ -1,0 +1,108 @@
+"""Orchestration for submitting a child's answer attempt on a challenge."""
+
+import logging
+
+from django.conf import settings
+
+from apps.quests.models import Attempt
+from apps.quests.selectors import count_previous_attempts
+from apps.quests.services.errors import ImageRequiredError, ImageTooLargeError
+from apps.quests.services.grading import grade_answer
+from apps.quests.services.image_storage import store_handwriting_image
+from apps.quests.services.recognize import recognize
+
+logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 5
+MAX_IMAGE_BYTES = 2 * 1024 * 1024  # 2 MB
+
+IMAGE_INPUT_TYPES = ("handwriting_pad", "dictee")
+
+CORRECT_FEEDBACK = "Bravo, bonne réponse ! 🎉"
+WRONG_FEEDBACK = "Pas tout à fait, réessaie ! 💪"
+
+
+def submit_attempt(*, playthrough, challenge, answer, image=None):
+    """Grade and record an answer, returning the response payload.
+
+    Raises :class:`~apps.quests.services.errors.PublicQuestError` subclasses
+    for invalid input, and propagates provider errors (``VisionUnavailable`` /
+    ``HandwritingRecognitionError``) for the view to map to HTTP codes.
+    """
+    retry_count = count_previous_attempts(playthrough, challenge)
+
+    if challenge.input_type in IMAGE_INPUT_TYPES and retry_count >= MAX_ATTEMPTS:
+        return _auto_fail(playthrough, challenge)
+
+    transcribed_text = None
+    image_bytes = None
+
+    if challenge.input_type in IMAGE_INPUT_TYPES:
+        if image is None:
+            raise ImageRequiredError("Une image manuscrite est requise.")
+        if image.size > MAX_IMAGE_BYTES:
+            raise ImageTooLargeError("L'image est trop lourde (2 Mo maximum).")
+        image_bytes = image.read()
+        result = recognize(
+            image_bytes,
+            recognition_mode=challenge.recognition_mode,
+            expected_answer=challenge.expected_answer,
+        )
+        transcribed_text = result["transcribed_text"]
+        answer = transcribed_text
+
+    is_correct = grade_answer(challenge, answer)
+    points_awarded = challenge.points if is_correct else 0
+
+    attempt = Attempt.objects.create(
+        playthrough=playthrough,
+        challenge=challenge,
+        is_correct=is_correct,
+        answered_value=answer,
+        points_awarded=points_awarded,
+        retry_count=retry_count,
+    )
+
+    if is_correct:
+        playthrough.score += points_awarded
+        playthrough.save(update_fields=["score"])
+
+    if image_bytes is not None:
+        _store_image_best_effort(attempt, image_bytes)
+
+    return {
+        "is_correct": is_correct,
+        "points_awarded": points_awarded,
+        "score": playthrough.score,
+        "transcribed_text": transcribed_text,
+        "correct_answer": challenge.expected_answer if not is_correct else None,
+        "feedback": CORRECT_FEEDBACK if is_correct else WRONG_FEEDBACK,
+    }
+
+
+def _auto_fail(playthrough, challenge):
+    """Reveal the answer without recording another attempt once the limit hit."""
+    return {
+        "is_correct": False,
+        "auto_failed": True,
+        "points_awarded": 0,
+        "score": playthrough.score,
+        "transcribed_text": None,
+        "correct_answer": challenge.expected_answer,
+        "feedback": f"Réponse : {challenge.expected_answer}",
+    }
+
+
+def _store_image_best_effort(attempt, image_bytes):
+    """Persist the handwriting photo when enabled; never fail the request."""
+    if not getattr(settings, "STORE_HANDWRITING_IMAGES", False):
+        return
+    key = f"handwriting/{attempt.playthrough_id}/{attempt.id}.png"
+    try:
+        stored_key = store_handwriting_image(key, image_bytes)
+    except Exception:
+        logger.exception("Failed to store handwriting image attempt_id=%s", attempt.id)
+        return
+    attempt.image_key = stored_key
+    attempt.save(update_fields=["image_key"])
+    logger.info("Stored handwriting image attempt_id=%s key=%s", attempt.id, stored_key)
