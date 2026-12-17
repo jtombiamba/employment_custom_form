@@ -29,10 +29,10 @@ export function ChallengeInput({
   onSubmitAnswer,
   onRecognize,
 }: ChallengeInputProps) {
-  const [inputMode, setInputMode] = useState<"camera" | "pad">("camera");
+  const [inputMode, setInputMode] = useState<"camera" | "pad">("pad");
 
   useEffect(() => {
-    setInputMode("camera");
+    setInputMode("pad");
   }, [challenge.id]);
 
   if (challenge.input_type === "multiple_choice") {
@@ -63,7 +63,7 @@ export function ChallengeInput({
               disabled={isSubmitting}
               className="w-full rounded-full bg-[#8ECAE6] py-2 text-sm font-semibold text-gray-900 shadow hover:bg-[#7bb8d4] disabled:opacity-50"
             >
-              📷 Utiliser la caméra
+              📷 Prendre une photo
             </button>
             <HandwritingPad
               disabled={isSubmitting}
