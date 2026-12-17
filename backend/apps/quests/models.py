@@ -220,6 +220,7 @@ class Attempt(UUIDMixin, TimestampMixin):
     )
     is_correct = models.BooleanField(default=False)
     answered_value = models.TextField(blank=True, default="")
+    image_key = models.CharField(max_length=255, blank=True, default="")
     points_awarded = models.PositiveIntegerField(default=0)
     retry_count = models.PositiveIntegerField(default=0)
     time_spent_ms = models.PositiveIntegerField(default=0)

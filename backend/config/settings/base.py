@@ -133,6 +133,16 @@ STORAGES = {
             "use_ssl": RUSTFS_USE_SSL,
         },
     },
+    "handwriting": {
+        "BACKEND": "config.storage.RustFSStorage",
+        "OPTIONS": {
+            "endpoint_url": RUSTFS_ENDPOINT,
+            "access_key": RUSTFS_ACCESS_KEY,
+            "secret_key": RUSTFS_SECRET_KEY,
+            "bucket_name": RUSTFS_BUCKET,
+            "use_ssl": RUSTFS_USE_SSL,
+        },
+    },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
@@ -142,6 +152,11 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_CDN_URL = os.getenv("MEDIA_CDN_URL", "")
+
+# Handwriting images are processed in memory and discarded by default (GDPR).
+# Enable this flag only when storing the child's photo for the report is
+# legally cleared; the write is best-effort and never blocks the answer.
+STORE_HANDWRITING_IMAGES = os.getenv("STORE_HANDWRITING_IMAGES", "False") == "True"
 
 # Custom user model
 AUTH_USER_MODEL = "accounts.User"

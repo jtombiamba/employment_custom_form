@@ -25,6 +25,7 @@ AI_MOCK = True
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "audio": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "handwriting": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 MEDIA_ROOT = "/tmp/quests-test-media"
