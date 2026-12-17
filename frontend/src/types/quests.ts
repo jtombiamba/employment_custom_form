@@ -169,6 +169,7 @@ export interface PublicQuest {
 export interface AttemptResult {
   is_correct: boolean;
   skipped?: boolean;
+  auto_failed?: boolean;
   points_awarded: number;
   score: number;
   transcribed_text: string | null;

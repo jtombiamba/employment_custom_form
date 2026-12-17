@@ -26,6 +26,7 @@ interface PlaythroughFlowDeps {
   setSelectedValue: (value: string | null) => void;
   setNumberValue: (value: string) => void;
   setCurrentIndex: (updater: (index: number) => number) => void;
+  incrementAttempt: () => void;
 }
 
 export function usePlaythroughFlow(deps: PlaythroughFlowDeps) {
@@ -44,6 +45,7 @@ export function usePlaythroughFlow(deps: PlaythroughFlowDeps) {
     setSelectedValue,
     setNumberValue,
     setCurrentIndex,
+    incrementAttempt,
   } = deps;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,6 +69,7 @@ export function usePlaythroughFlow(deps: PlaythroughFlowDeps) {
   };
 
   const processResult = async (result: AttemptResult) => {
+    const finished = result.is_correct || result.skipped || result.auto_failed;
     setScore(result.score);
     setFeedback(
       result.skipped && result.correct_answer
@@ -76,20 +79,18 @@ export function usePlaythroughFlow(deps: PlaythroughFlowDeps) {
     setTranscribedText(result.transcribed_text);
 
     const nextStatuses = [...statuses];
-    nextStatuses[currentIndex] = result.skipped
-      ? "skipped"
-      : result.is_correct
-        ? "correct"
-        : "retry";
+    nextStatuses[currentIndex] =
+      result.skipped || result.auto_failed ? "skipped" : result.is_correct ? "correct" : "retry";
     setStatuses(nextStatuses);
 
-    if (result.is_correct || result.skipped) {
-      setMascotMood(result.skipped ? "idle" : "cheer");
-      advance(nextStatuses, result.skipped ? 2000 : 3000);
+    if (finished) {
+      setMascotMood(result.skipped || result.auto_failed ? "idle" : "cheer");
+      advance(nextStatuses, result.skipped || result.auto_failed ? 2000 : 3000);
     } else {
       setMascotMood("idle");
       setSelectedValue(null);
       setNumberValue("");
+      incrementAttempt();
     }
   };
 

@@ -5,12 +5,11 @@ import type { CompletionResult, PublicChallenge, PublicQuest } from "../../types
 import { useQuestAudio } from "../../hooks/useQuestAudio";
 import { extractApiError } from "../../utils/errors";
 import { resolveMediaUrl } from "../../utils/runtimeConfig";
-import { ChoiceGrid } from "./ChoiceGrid";
+import { remainingAttempts } from "../../utils/attemptLimit";
+import { ChallengeInput } from "./ChallengeInput";
 import { CompletionView } from "./CompletionView";
-import { HandwritingPad } from "./HandwritingPad";
 import { HUD, type ChallengeStatus } from "./HUD";
 import { Mascot, type MascotMood } from "./Mascot";
-import { NumberPad } from "./NumberPad";
 import { StarBurst } from "./StarBurst";
 import { usePlaythroughFlow } from "./usePlaythroughFlow";
 
@@ -31,8 +30,17 @@ export function QuestPlayer() {
   const [transcribedText, setTranscribedText] = useState<string | null>(null);
   const [completion, setCompletion] = useState<CompletionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attemptCounts, setAttemptCounts] = useState<number[]>([]);
 
   const challenge: PublicChallenge | undefined = quest?.challenges[currentIndex];
+
+  const incrementAttempt = useCallback(() => {
+    setAttemptCounts((counts) => {
+      const next = [...counts];
+      next[currentIndex] = (next[currentIndex] ?? 0) + 1;
+      return next;
+    });
+  }, [currentIndex]);
 
   const { isSubmitting, handleSubmit, handleRecognize, handleSkip } = usePlaythroughFlow({
     playthroughId,
@@ -49,6 +57,7 @@ export function QuestPlayer() {
     setSelectedValue,
     setNumberValue,
     setCurrentIndex,
+    incrementAttempt,
   });
 
   const toggleMute = useCallback(() => {
@@ -65,6 +74,7 @@ export function QuestPlayer() {
       const data = await getPublicQuest(pin);
       setQuest(data);
       setStatuses(data.challenges.map(() => "pending"));
+      setAttemptCounts(data.challenges.map(() => 0));
       setTotalPoints(data.challenges.reduce((sum, c) => sum + c.points, 0));
       const { playthrough_id } = await startPlaythrough(pin);
       setPlaythroughId(playthrough_id);
@@ -191,28 +201,17 @@ export function QuestPlayer() {
               </p>
             )}
 
-            {challenge.input_type === "multiple_choice" ? (
-              <ChoiceGrid
-                options={challenge.options}
-                selectedValue={selectedValue}
-                onSelect={setSelectedValue}
-                onSubmit={() => selectedValue && handleSubmit(selectedValue)}
-                disabled={isSubmitting}
-              />
-            ) : challenge.input_type === "handwriting_pad" || challenge.input_type === "dictee" ? (
-              <HandwritingPad
-                disabled={isSubmitting}
-                onRecognize={handleRecognize}
-                letterBoxText={challenge.show_letter_boxes ? challenge.display_text : undefined}
-              />
-            ) : (
-              <NumberPad
-                value={numberValue}
-                onChange={setNumberValue}
-                onSubmit={() => handleSubmit(numberValue)}
-                disabled={isSubmitting}
-              />
-            )}
+            <ChallengeInput
+              challenge={challenge}
+              selectedValue={selectedValue}
+              numberValue={numberValue}
+              isSubmitting={isSubmitting}
+              remaining={remainingAttempts(attemptCounts[currentIndex] ?? 0)}
+              onSelect={setSelectedValue}
+              onNumberChange={setNumberValue}
+              onSubmitAnswer={handleSubmit}
+              onRecognize={handleRecognize}
+            />
 
             {transcribedText && (
               <p className="mt-3 rounded-xl bg-[#eef7fb] px-3 py-2 text-center text-base font-semibold text-[#2b6f95]">
