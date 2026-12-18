@@ -50,7 +50,7 @@ def synthesize(text: str) -> tuple[bytes, Usage]:
             raise TTSUnavailable("TTS indisponible (circuit ouvert)") from exc
         raise TTSSynthesisError("TTS indisponible (circuit ouvert)") from exc
     except TTSSynthesisError:
-        logger.exception(
+        logger.error(
             "AI tts request failed provider=%s text_length=%s",
             provider,
             len(text),

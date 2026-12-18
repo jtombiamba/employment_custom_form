@@ -205,6 +205,14 @@ class GeminiVisionProvider:
 
 _GEMINI_TTS_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 
+# Gemini TTS is fired in bursts (narration + hint per challenge) and its native
+# REST endpoint occasionally returns 429 under rate-limit pressure, so the
+# provider retries transient failures with a short exponential backoff before
+# surfacing as an error. Mirrors the Qwen TTS retry policy.
+_TTS_MAX_ATTEMPTS = 4
+_TTS_RETRY_BACKOFF_SECONDS = 0.5
+_GEMINI_TTS_TRANSIENT_STATUS = {429}
+
 _gemini_tts_client: httpx.Client | None = None
 
 
@@ -214,6 +222,19 @@ def _get_tts_client() -> httpx.Client:
     if _gemini_tts_client is None:
         _gemini_tts_client = httpx.Client(timeout=_GEMINI_TTS_TIMEOUT)
     return _gemini_tts_client
+
+
+def _is_transient_status(status_code: int) -> bool:
+    """Return True for rate-limit (429) and server (5xx) status codes."""
+    return status_code >= 500 or status_code in _GEMINI_TTS_TRANSIENT_STATUS
+
+
+def _retry_delay(attempt: int, response: httpx.Response | None = None) -> float:
+    """Backoff for a failed TTS attempt, honoring ``Retry-After`` when present."""
+    retry_after = (response.headers.get("Retry-After") if response else None) or ""
+    if retry_after.strip().isdigit():
+        return float(retry_after)
+    return _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
 
 
 def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
@@ -280,40 +301,67 @@ class GeminiTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
-        try:
-            response = self._client.post(
-                f"{settings.GEMINI_BASE_URL}/interactions",
-                headers={
-                    "x-goog-api-key": settings.GEMINI_API_KEY,
-                    "Content-Type": "application/json",
-                },
-                json=_build_gemini_tts_payload(text),
-            )
-            response.raise_for_status()
-            data = response.json()
-        except httpx.HTTPStatusError as exc:
-            status_code = exc.response.status_code
-            logger.error(
-                "AI API HTTP error provider=gemini capability=tts status_code=%s message=%s",
-                status_code,
-                exc,
-            )
-            raise TTSSynthesisError(
-                f"Gemini TTS error: {exc}", status_code=status_code
-            ) from exc
-        except httpx.HTTPError as exc:
-            logger.error(
-                "AI API HTTP error provider=gemini capability=tts type=%s message=%s",
-                type(exc).__name__,
-                exc,
-            )
-            raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
-        except Exception as exc:
-            logger.exception(
-                "AI tts unexpected error provider=gemini type=%s",
-                type(exc).__name__,
-            )
-            raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                response = self._client.post(
+                    f"{settings.GEMINI_BASE_URL}/interactions",
+                    headers={
+                        "x-goog-api-key": settings.GEMINI_API_KEY,
+                        "Content-Type": "application/json",
+                    },
+                    json=_build_gemini_tts_payload(text),
+                )
+                response.raise_for_status()
+                data = response.json()
+                break
+            except httpx.HTTPStatusError as exc:
+                status_code = exc.response.status_code
+                if _is_transient_status(status_code) and attempt < _TTS_MAX_ATTEMPTS:
+                    delay = _retry_delay(attempt, exc.response)
+                    logger.warning(
+                        "AI tts transient error provider=gemini status_code=%s "
+                        "attempt=%d retry_in=%.2fs",
+                        status_code,
+                        attempt,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                logger.error(
+                    "AI API HTTP error provider=gemini capability=tts status_code=%s message=%s",
+                    status_code,
+                    exc,
+                )
+                raise TTSSynthesisError(
+                    f"Gemini TTS error (status {status_code}): {exc}",
+                    status_code=status_code,
+                ) from exc
+            except httpx.HTTPError as exc:
+                if attempt < _TTS_MAX_ATTEMPTS:
+                    delay = _retry_delay(attempt)
+                    logger.warning(
+                        "AI tts transient error provider=gemini type=%s "
+                        "attempt=%d retry_in=%.2fs",
+                        type(exc).__name__,
+                        attempt,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                logger.error(
+                    "AI API HTTP error provider=gemini capability=tts type=%s message=%s",
+                    type(exc).__name__,
+                    exc,
+                )
+                raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+            except Exception as exc:
+                logger.exception(
+                    "AI tts unexpected error provider=gemini type=%s",
+                    type(exc).__name__,
+                )
+                raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
 
         audio, sample_rate, channels = _extract_gemini_audio(data)
         if not audio.startswith(b"RIFF"):

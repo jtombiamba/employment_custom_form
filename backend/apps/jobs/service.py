@@ -71,8 +71,14 @@ def run_job(job_id: uuid.UUID) -> Job | None:
 
     try:
         get_handler(job.name)(**job.payload)
-    except Exception as exc:
-        logger.exception("Job failed job_id=%s name=%s", job.id, job.name)
+    except Exception as exc:  # noqa: BLE001
+        logger.error(
+            "Job failed job_id=%s name=%s attempts=%s error=%s",
+            job.id,
+            job.name,
+            job.attempts + 1,
+            exc,
+        )
         _mark_failure(job, exc)
         return job
 

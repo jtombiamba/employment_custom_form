@@ -299,9 +299,10 @@ def test_vision_clients_use_bounded_timeout():
 
 
 class FakeHttpxResponse:
-    def __init__(self, json_body=None, status_code=200):
+    def __init__(self, json_body=None, status_code=200, headers=None):
         self._json = json_body
         self.status_code = status_code
+        self.headers = httpx.Headers(headers or {})
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -436,3 +437,83 @@ def test_gemini_tts_wraps_http_error():
     with pytest.raises(TTSSynthesisError) as exc_info:
         provider.synthesize("Bonjour")
     assert exc_info.value.status_code == 404
+
+
+def _gemini_wav_body():
+    wav = b"RIFF" + b"\x00" * 16
+    return {
+        "steps": [
+            {
+                "type": "model_output",
+                "content": [
+                    {
+                        "type": "audio",
+                        "data": base64.b64encode(wav).decode(),
+                        "sample_rate": 24000,
+                        "channels": 1,
+                    }
+                ],
+            }
+        ]
+    }
+
+
+@override_settings(AI_MOCK=False)
+def test_gemini_tts_retries_transient_429(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    class FlakyClient:
+        def __init__(self):
+            self.calls = 0
+
+        def post(self, url, headers=None, json=None):
+            self.calls += 1
+            if self.calls < 3:
+                return FakeHttpxResponse(status_code=429)
+            return FakeHttpxResponse(json_body=_gemini_wav_body())
+
+    client = FlakyClient()
+    provider = GeminiTTSProvider(client=client)
+    result = provider.synthesize("Bonjour")
+    assert result.startswith(b"RIFF")
+    assert client.calls == 3
+
+
+@override_settings(AI_MOCK=False)
+def test_gemini_tts_exhausts_retries_on_429(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+    class Always429:
+        def __init__(self):
+            self.calls = 0
+
+        def post(self, url, headers=None, json=None):
+            self.calls += 1
+            return FakeHttpxResponse(status_code=429)
+
+    client = Always429()
+    provider = GeminiTTSProvider(client=client)
+    with pytest.raises(TTSSynthesisError) as exc_info:
+        provider.synthesize("Bonjour")
+    assert exc_info.value.status_code == 429
+    assert client.calls == 4
+
+
+@override_settings(AI_MOCK=False)
+def test_gemini_tts_honors_retry_after(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("time.sleep", lambda seconds: sleeps.append(seconds))
+
+    class RetryAfterThenSuccess:
+        def __init__(self):
+            self.calls = 0
+
+        def post(self, url, headers=None, json=None):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeHttpxResponse(status_code=429, headers={"Retry-After": "7"})
+            return FakeHttpxResponse(json_body=_gemini_wav_body())
+
+    provider = GeminiTTSProvider(client=RetryAfterThenSuccess())
+    assert provider.synthesize("Bonjour").startswith(b"RIFF")
+    assert sleeps == [7.0]
