@@ -98,6 +98,43 @@ class QuestVersion(UUIDMixin, TimestampMixin):
                 return pin
 
 
+class QuestShareLink(UUIDMixin, TimestampMixin):
+    """A per-child access link to a published quest version.
+
+    Each child gets their own 6-digit ``pin`` (same public URL format), so the
+    link itself carries the child's identity. Links are revoked (deleted) when
+    the version is re-published.
+    """
+
+    quest_version = models.ForeignKey(
+        QuestVersion,
+        on_delete=models.CASCADE,
+        related_name="share_links",
+        db_column="quest_version_id",
+    )
+    child = models.ForeignKey(
+        "accounts.Child",
+        on_delete=models.CASCADE,
+        related_name="quest_links",
+        db_column="child_id",
+    )
+    pin = models.CharField(max_length=6, unique=True)
+
+    class Meta:
+        db_table = "quest_share_links"
+        ordering = ["created_at"]  # noqa: RUF012
+
+    def __str__(self):
+        return f"{self.child.name} → {self.pin}"
+
+    @staticmethod
+    def _generate_unique_pin():
+        while True:
+            pin = f"{random.randint(100000, 999999)}"
+            if not QuestShareLink.objects.filter(pin=pin).exists():
+                return pin
+
+
 class Challenge(UUIDMixin, TimestampMixin):
     SUBJECT_CHOICES = (
         ("math", "Mathématiques"),
@@ -191,6 +228,14 @@ class Playthrough(UUIDMixin, TimestampMixin):
         blank=True,
     )
     child_name = models.CharField(max_length=100, blank=True, default="")
+    child = models.ForeignKey(
+        "accounts.Child",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="playthroughs",
+        db_column="child_id",
+    )
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default="in_progress"
     )

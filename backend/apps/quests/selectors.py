@@ -11,6 +11,7 @@ from apps.quests.models import (
     Challenge,
     Playthrough,
     Quest,
+    QuestShareLink,
     QuestVersion,
     TokenUsage,
 )
@@ -25,6 +26,21 @@ def get_published_version(pin: str) -> QuestVersion:
             quest__is_archived=False,
         )
     except QuestVersion.DoesNotExist:
+        raise NotFound("Quête introuvable.") from None
+
+
+def get_share_link(pin: str) -> QuestShareLink:
+    """Return the active per-child share link for ``pin``, if any."""
+    try:
+        return QuestShareLink.objects.select_related(
+            "quest_version", "quest_version__quest", "child"
+        ).get(
+            pin=pin,
+            quest_version__status="published",
+            quest_version__quest__is_archived=False,
+            child__is_active=True,
+        )
+    except QuestShareLink.DoesNotExist:
         raise NotFound("Quête introuvable.") from None
 
 
