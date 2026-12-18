@@ -56,6 +56,15 @@ class ChallengeSerializer(serializers.ModelSerializer):
 
 class ChallengeWriteSerializer(serializers.ModelSerializer):
     options = ChallengeOptionWriteSerializer(many=True, required=False)
+    display_text = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+    spoken_text = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+    hint_text = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
 
     class Meta:
         model = Challenge

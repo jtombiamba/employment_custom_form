@@ -130,6 +130,28 @@ class TestChallengeCRUD:
         assert resp.data["display_text"] == "la pomme"
         assert resp.data["recognition_mode"] == "word_text"
 
+    def test_spoken_text_over_255_chars_rejected(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {
+                "input_type": "number_pad",
+                "spoken_text": "a" * 256,
+            },
+            format="json",
+        )
+        assert resp.status_code == 400
+
+    def test_hint_text_over_255_chars_rejected(self, auth_client, quest, version):
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {
+                "input_type": "number_pad",
+                "hint_text": "b" * 256,
+            },
+            format="json",
+        )
+        assert resp.status_code == 400
+
     def test_update_challenge_replaces_options(self, auth_client, quest, version):
         challenge = Challenge.objects.create(
             quest_version=version, order_index=0, input_type="multiple_choice"

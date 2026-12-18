@@ -37,7 +37,8 @@ _TEXT_SYSTEM_PROMPT = (
     "topic, input_type (number_pad|multiple_choice), display_text, spoken_text, "
     "hint_text, expected_answer, accepted_aliases (liste), recognition_mode "
     "(numeric_digit|option), points, options (liste d'objets avec order_index, "
-    "label, value, icon). Écris tout en français."
+    "label, value, icon). Limite spoken_text et hint_text à 255 caractères "
+    "maximum. Écris tout en français."
 )
 
 _RECOGNITION_PROMPT = (
