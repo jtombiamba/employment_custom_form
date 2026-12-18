@@ -10,6 +10,7 @@ from apps.accounts.models import DEFAULT_CREDITS
 from apps.accounts.services.credits import (
     InsufficientCreditsError,
     TopupCooldownError,
+    credit_cost_for_tokens,
     require_credit,
     topup,
 )
@@ -37,20 +38,32 @@ def auth_client(user):
 
 
 class TestCreditRepository:
-    def test_spend_credit_deducts(self, user):
-        assert repositories.spend_credit(user.id) is True
+    def test_spend_credits_deducts(self, user):
+        assert repositories.spend_credits(user.id) is True
         user.refresh_from_db()
         assert user.credits == DEFAULT_CREDITS - 1
 
-    def test_spend_credit_blocks_when_empty(self, user):
+    def test_spend_credits_deducts_amount(self, user):
+        assert repositories.spend_credits(user.id, amount=4) is True
+        user.refresh_from_db()
+        assert user.credits == DEFAULT_CREDITS - 4
+
+    def test_spend_credits_blocks_when_empty(self, user):
         user.credits = 0
         user.save(update_fields=["credits"])
-        assert repositories.spend_credit(user.id) is False
+        assert repositories.spend_credits(user.id) is False
 
-    def test_refund_credit(self, user):
+    def test_spend_credits_blocks_when_amount_exceeds_balance(self, user):
         user.credits = 3
         user.save(update_fields=["credits"])
-        repositories.refund_credit(user.id)
+        assert repositories.spend_credits(user.id, amount=4) is False
+        user.refresh_from_db()
+        assert user.credits == 3
+
+    def test_refund_credits(self, user):
+        user.credits = 3
+        user.save(update_fields=["credits"])
+        repositories.refund_credits(user.id)
         user.refresh_from_db()
         assert user.credits == 4
 
@@ -61,6 +74,22 @@ class TestCreditService:
         user.save(update_fields=["credits"])
         with pytest.raises(InsufficientCreditsError):
             require_credit(user.id)
+
+    def test_require_credit_raises_when_amount_exceeds_balance(self, user):
+        user.credits = 2
+        user.save(update_fields=["credits"])
+        with pytest.raises(InsufficientCreditsError):
+            require_credit(user.id, amount=3)
+
+    def test_credit_cost_for_tokens_minimum_one(self):
+        assert credit_cost_for_tokens(0) == 1
+        assert credit_cost_for_tokens(1) == 1
+        assert credit_cost_for_tokens(500) == 1
+
+    def test_credit_cost_for_tokens_rounds_up(self):
+        assert credit_cost_for_tokens(501) == 2
+        assert credit_cost_for_tokens(1000) == 2
+        assert credit_cost_for_tokens(1001) == 3
 
     def test_topup_resets_to_default_and_stamps(self, user):
         user.credits = 5

@@ -3,6 +3,7 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
+from apps.quests.selectors import get_tts_total_tokens
 
 
 class ChallengeOptionSerializer(serializers.ModelSerializer):
@@ -20,6 +21,7 @@ class ChallengeOptionWriteSerializer(serializers.ModelSerializer):
 
 class ChallengeSerializer(serializers.ModelSerializer):
     options = ChallengeOptionSerializer(many=True, read_only=True)
+    tts_tokens = serializers.SerializerMethodField()
 
     class Meta:
         model = Challenge
@@ -41,8 +43,15 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "recognition_mode",
             "points",
             "options",
+            "tts_tokens",
         )
         read_only_fields = ("id", "quest_version_id", "audio_url", "hint_audio_url")
+
+    def get_tts_tokens(self, obj: Challenge) -> int:
+        cached = getattr(obj, "tts_total", None)
+        if cached is not None:
+            return cached
+        return get_tts_total_tokens(obj)
 
 
 class ChallengeWriteSerializer(serializers.ModelSerializer):

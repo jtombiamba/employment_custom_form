@@ -6,6 +6,7 @@ repositories query).
 """
 
 from datetime import timedelta
+from math import ceil
 
 from django.utils import timezone
 from rest_framework import status
@@ -16,6 +17,8 @@ from apps.accounts import repositories
 CREDIT_COST_QUEST = 1
 CREDIT_COST_GENERATE = 1
 CREDIT_COST_RECOGNITION = 1
+
+TOKENS_PER_CREDIT = 500
 
 TOPUP_COOLDOWN = timedelta(hours=24)
 
@@ -36,15 +39,20 @@ class TopupCooldownError(APIException):
         self.retry_after = retry_after
 
 
-def require_credit(user_id) -> None:
-    """Consume one credit, raising :class:`InsufficientCreditsError` if empty."""
-    if not repositories.spend_credit(user_id):
+def credit_cost_for_tokens(total_tokens: int) -> int:
+    """Return the credit price for a token amount (minimum 1 credit)."""
+    return max(1, ceil(total_tokens / TOKENS_PER_CREDIT))
+
+
+def require_credit(user_id, amount: int = 1) -> None:
+    """Consume ``amount`` credits, raising :class:`InsufficientCreditsError` if empty."""
+    if not repositories.spend_credits(user_id, amount):
         raise InsufficientCreditsError()
 
 
-def refund_credit(user_id) -> None:
-    """Return one credit (used when a paid-for operation failed)."""
-    repositories.refund_credit(user_id)
+def refund_credit(user_id, amount: int = 1) -> None:
+    """Return ``amount`` credits (used when a paid-for operation failed)."""
+    repositories.refund_credits(user_id, amount)
 
 
 def topup(user) -> None:

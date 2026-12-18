@@ -3,6 +3,8 @@ import logging
 from apps.jobs.handlers import register
 from apps.quests.models import Challenge
 from apps.quests.services.audio_storage import store_audio
+from apps.quests.services.billing import bill_tts_usage
+from apps.quests.services.providers import provider_name
 from apps.quests.services.tts import TTSUnavailable, synthesize
 from apps.quests.services.usage import Usage
 
@@ -47,7 +49,9 @@ def generate_challenge_audio(challenge_id: str) -> dict[str, str] | str:
         "TTS job started name=generate_challenge_audio challenge_id=%s",
         challenge_id,
     )
-    challenge = Challenge.objects.get(id=challenge_id)
+    challenge = Challenge.objects.select_related("quest_version__quest").get(
+        id=challenge_id
+    )
 
     updates = {}
     narration_text = challenge.spoken_text or challenge.display_text
@@ -63,6 +67,10 @@ def generate_challenge_audio(challenge_id: str) -> dict[str, str] | str:
     if hint_key:
         updates["hint_audio_url"] = hint_key
 
+    if not updates:
+        logger.info("TTS job skipped challenge_id=%s reason=no_text", challenge_id)
+        return f"No text for challenge {challenge_id}"
+
     combined_usage = Usage(
         prompt_tokens=narration_usage.prompt_tokens + hint_usage.prompt_tokens,
         completion_tokens=(
@@ -70,16 +78,19 @@ def generate_challenge_audio(challenge_id: str) -> dict[str, str] | str:
         ),
         estimated_chars=narration_usage.estimated_chars + hint_usage.estimated_chars,
     )
+    cost = bill_tts_usage(
+        challenge=challenge,
+        owner_id=challenge.quest_version.quest.owner_id,
+        provider=provider_name("tts"),
+        usage=combined_usage,
+    )
     logger.info(
-        "TTS job usage challenge_id=%s tokens=%s chars=%s",
+        "TTS job usage challenge_id=%s tokens=%s chars=%s cost=%s",
         challenge_id,
         combined_usage.total_tokens,
         combined_usage.estimated_chars,
+        cost,
     )
-
-    if not updates:
-        logger.info("TTS job skipped challenge_id=%s reason=no_text", challenge_id)
-        return f"No text for challenge {challenge_id}"
 
     for field, value in updates.items():
         setattr(challenge, field, value)

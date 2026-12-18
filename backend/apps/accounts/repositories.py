@@ -10,20 +10,22 @@ from django.utils import timezone
 from apps.accounts.models import DEFAULT_CREDITS, User
 
 
-def spend_credit(user_id) -> bool:
-    """Deduct one credit when the balance is positive.
+def spend_credits(user_id, amount: int = 1) -> bool:
+    """Deduct ``amount`` credits when the balance is sufficient.
 
-    Returns ``True`` when a credit was consumed, ``False`` when the balance was
-    already empty (or the user does not exist).
+    Returns ``True`` when the credits were consumed, ``False`` when the balance
+    was too low (or the user does not exist).
     """
     return bool(
-        User.objects.filter(pk=user_id, credits__gt=0).update(credits=F("credits") - 1)
+        User.objects.filter(pk=user_id, credits__gte=amount).update(
+            credits=F("credits") - amount
+        )
     )
 
 
-def refund_credit(user_id) -> None:
-    """Return one credit to the balance (e.g. after a failed AI call)."""
-    User.objects.filter(pk=user_id).update(credits=F("credits") + 1)
+def refund_credits(user_id, amount: int = 1) -> None:
+    """Return ``amount`` credits to the balance (e.g. after a failed AI call)."""
+    User.objects.filter(pk=user_id).update(credits=F("credits") + amount)
 
 
 def reset_credits(user) -> None:

@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import models, transaction
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -10,12 +10,18 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.services.credits import refund_credit, require_credit
+from apps.accounts.services.credits import (
+    InsufficientCreditsError,
+    credit_cost_for_tokens,
+    refund_credit,
+    require_credit,
+)
 from apps.jobs.service import enqueue
 from apps.jobs.tasks import run_due_jobs
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
 from apps.quests.selectors import (
+    challenges_with_tts_tokens,
     get_owned_playthrough,
     get_playthrough_attempts,
     get_playthrough_challenges,
@@ -34,12 +40,21 @@ from apps.quests.serializers import (
     QuestVersionSerializer,
 )
 from apps.quests.services.ai import generate_challenges
+from apps.quests.services.billing import record_usage
 from apps.quests.services.report import (
     aggregate_challenges,
     aggregate_topics,
     build_playthrough_report,
     serialize_topics,
 )
+
+
+def _challenges_prefetch() -> Prefetch:
+    """Prefetch a version's challenges (with options) annotated with tts tokens."""
+    return Prefetch(
+        "challenges",
+        queryset=challenges_with_tts_tokens().prefetch_related("options"),
+    )
 
 
 class QuestListCreateView(generics.ListCreateAPIView):
@@ -54,7 +69,12 @@ class QuestListCreateView(generics.ListCreateAPIView):
         return (
             Quest.objects.filter(owner_id=self.request.user.id, is_archived=False)
             .annotate(versions_count=Count("versions"))
-            .prefetch_related("versions__challenges__options")
+            .prefetch_related(
+                Prefetch(
+                    "versions__challenges",
+                    queryset=challenges_with_tts_tokens().prefetch_related("options"),
+                )
+            )
         )
 
     def perform_create(self, serializer: QuestCreateSerializer) -> None:
@@ -72,7 +92,12 @@ class QuestDetailView(generics.RetrieveUpdateDestroyAPIView):
         return (
             Quest.objects.filter(owner_id=self.request.user.id)
             .annotate(versions_count=Count("versions"))
-            .prefetch_related("versions__challenges__options")
+            .prefetch_related(
+                Prefetch(
+                    "versions__challenges",
+                    queryset=challenges_with_tts_tokens().prefetch_related("options"),
+                )
+            )
         )
 
     def get_serializer_class(self) -> type[serializers.ModelSerializer]:
@@ -155,7 +180,7 @@ class QuestVersionListView(generics.ListAPIView):
         return QuestVersion.objects.filter(
             quest_id=self.kwargs["quest_id"],
             quest__owner_id=self.request.user.id,
-        ).prefetch_related("challenges__options")
+        ).prefetch_related(_challenges_prefetch())
 
 
 class QuestVersionCreateView(APIView):
@@ -203,7 +228,7 @@ class QuestVersionCreateView(APIView):
                             icon=option.icon,
                         )
 
-        version = QuestVersion.objects.prefetch_related("challenges__options").get(
+        version = QuestVersion.objects.prefetch_related(_challenges_prefetch()).get(
             id=version.id
         )
         return Response(
@@ -224,7 +249,7 @@ class QuestVersionDetailView(generics.RetrieveAPIView):
                 quest__owner_id=self.request.user.id,
             )
             .select_related("quest")
-            .prefetch_related("challenges__options")
+            .prefetch_related(_challenges_prefetch())
         )
 
 
@@ -238,7 +263,7 @@ class QuestVersionPublishView(APIView):
     ) -> Response:
         version = generics.get_object_or_404(
             QuestVersion.objects.select_related("quest").prefetch_related(
-                "challenges__options"
+                _challenges_prefetch()
             ),
             id=version_id,
             quest_id=quest_id,
@@ -285,11 +310,15 @@ class ChallengeListCreateView(generics.ListCreateAPIView):
         return ChallengeSerializer
 
     def get_queryset(self) -> QuerySet[Challenge]:
-        return Challenge.objects.filter(
-            quest_version_id=self.kwargs["version_id"],
-            quest_version__quest_id=self.kwargs["quest_id"],
-            quest_version__quest__owner_id=self.request.user.id,
-        ).prefetch_related("options")
+        return (
+            challenges_with_tts_tokens()
+            .filter(
+                quest_version_id=self.kwargs["version_id"],
+                quest_version__quest_id=self.kwargs["quest_id"],
+                quest_version__quest__owner_id=self.request.user.id,
+            )
+            .prefetch_related("options")
+        )
 
     def perform_create(self, serializer: ChallengeWriteSerializer) -> None:
         version = generics.get_object_or_404(
@@ -320,7 +349,8 @@ class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self) -> QuerySet[Challenge]:
         return (
-            Challenge.objects.filter(
+            challenges_with_tts_tokens()
+            .filter(
                 quest_version_id=self.kwargs["version_id"],
                 quest_version__quest_id=self.kwargs["quest_id"],
                 quest_version__quest__owner_id=self.request.user.id,
@@ -385,4 +415,30 @@ class QuestGenerateView(APIView):
         except Exception:
             refund_credit(request.user.id)
             raise
-        return Response({"challenges": result.challenges})
+
+        cost = credit_cost_for_tokens(result.usage.total_tokens)
+        if cost > 1:
+            try:
+                require_credit(request.user.id, amount=cost - 1)
+            except InsufficientCreditsError:
+                refund_credit(request.user.id)
+                raise
+
+        record_usage(
+            challenge=None,
+            capability="text",
+            provider=result.provider,
+            usage=result.usage,
+        )
+
+        return Response(
+            {
+                "challenges": result.challenges,
+                "usage": {
+                    "prompt_tokens": result.usage.prompt_tokens,
+                    "completion_tokens": result.usage.completion_tokens,
+                    "total_tokens": result.usage.total_tokens,
+                },
+                "cost": cost,
+            }
+        )

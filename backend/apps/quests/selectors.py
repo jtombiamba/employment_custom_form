@@ -2,7 +2,8 @@
 
 import uuid
 
-from django.db.models import Sum
+from django.db.models import Q, QuerySet, Sum, Value
+from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.quests.models import (
@@ -123,4 +124,17 @@ def get_tts_total_tokens(challenge: Challenge) -> int:
             total=Sum("total_tokens")
         )["total"]
         or 0
+    )
+
+
+def challenges_with_tts_tokens() -> QuerySet[Challenge]:
+    """Return challenges annotated with ``tts_total`` (sum of TTS token usage)."""
+    return Challenge.objects.annotate(
+        tts_total=Coalesce(
+            Sum(
+                "token_usages__total_tokens",
+                filter=Q(token_usages__capability="tts"),
+            ),
+            Value(0),
+        )
     )
