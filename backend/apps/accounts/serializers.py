@@ -47,5 +47,30 @@ class ChildSerializer(serializers.ModelSerializer):
         return name
 
 
+class ContactSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    email = serializers.EmailField()
+    subject = serializers.CharField(max_length=200)
+    message = serializers.CharField()
+
+    def validate_name(self, value):
+        name = value.strip()
+        if not name:
+            raise serializers.ValidationError("Le nom est requis.")
+        return name
+
+    def validate_subject(self, value):
+        subject = value.strip()
+        if not subject:
+            raise serializers.ValidationError("Le sujet est requis.")
+        return subject
+
+    def validate_message(self, value):
+        message = value.strip()
+        if not message:
+            raise serializers.ValidationError("Le message est requis.")
+        return message
+
+
 class RefreshTokenSerializer(serializers.Serializer):
     refresh = serializers.CharField()

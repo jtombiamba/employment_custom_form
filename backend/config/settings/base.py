@@ -253,6 +253,8 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@customform.com")
+# Where "Contact Us" footer messages are delivered to.
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", DEFAULT_FROM_EMAIL)
 
 # AI providers (Qwen / DashScope and Google Gemini)
 AI_PROVIDER = os.getenv("AI_PROVIDER", "mock")
