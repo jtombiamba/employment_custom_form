@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from apps.quests.services.providers.base import TTSSynthesisError
+from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import ChallengeDict, RecognitionResult
 
 logger = logging.getLogger(__name__)
@@ -111,7 +112,7 @@ def _challenge_from_template(
 class MockTextProvider:
     def generate_challenges(
         self, *, grade: str, subject: str, topic: str, count: int
-    ) -> list[ChallengeDict]:
+    ) -> GenerationResult:
         logger.info("AI text call provider=mock (no external call)")
         subjects = {
             "math": ["math"],
@@ -128,7 +129,7 @@ class MockTextProvider:
             if topic:
                 challenge["topic"] = topic
             challenges.append(challenge)
-        return challenges
+        return GenerationResult(challenges=challenges, usage=Usage(), provider="mock")
 
 
 class MockVisionProvider:

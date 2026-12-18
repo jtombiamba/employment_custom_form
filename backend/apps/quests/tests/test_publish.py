@@ -72,8 +72,13 @@ class TestPublishQuest:
         self, auth_client, draft_version, monkeypatch
     ):
         from apps.quests import tasks
+        from apps.quests.services.usage import Usage
 
-        monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
+        monkeypatch.setattr(
+            tasks,
+            "synthesize",
+            lambda text: (b"fake-mp3", Usage(estimated_chars=len(text))),
+        )
 
         resp = auth_client.post(publish_url(draft_version))
         assert resp.status_code == 200
@@ -97,8 +102,13 @@ class TestPublishQuest:
         self, auth_client, draft_version, monkeypatch
     ):
         from apps.quests import tasks
+        from apps.quests.services.usage import Usage
 
-        monkeypatch.setattr(tasks, "synthesize", lambda text: b"fake-mp3")
+        monkeypatch.setattr(
+            tasks,
+            "synthesize",
+            lambda text: (b"fake-mp3", Usage(estimated_chars=len(text))),
+        )
 
         resp = auth_client.post(publish_url(draft_version))
         assert resp.status_code == 200

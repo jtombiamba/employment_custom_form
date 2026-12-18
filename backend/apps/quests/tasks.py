@@ -4,27 +4,29 @@ from apps.jobs.handlers import register
 from apps.quests.models import Challenge
 from apps.quests.services.audio_storage import store_audio
 from apps.quests.services.tts import TTSUnavailable, synthesize
+from apps.quests.services.usage import Usage
 
 logger = logging.getLogger(__name__)
 
 
-def _synthesize_and_store(text: str, key: str) -> str:
-    """Synthesize ``text`` and store it under ``key``, returning the key.
+def _synthesize_and_store(text: str, key: str) -> tuple[str, Usage]:
+    """Synthesize ``text`` and store it under ``key``.
 
-    Returns an empty string when there is no text or TTS is unconfigured
-    (mock) so the frontend can fall back to browser ``speechSynthesis``.
-    Transient provider failures (rate-limit, 5xx, network) propagate so the
-    job is retried by the outbox instead of silently losing audio.
+    Returns ``(key, usage)`` where ``key`` is empty when there is no text or TTS
+    is unconfigured (mock) so the frontend can fall back to browser
+    ``speechSynthesis``. Transient provider failures (rate-limit, 5xx, network)
+    propagate so the job is retried by the outbox instead of silently losing
+    audio.
     """
     if not text:
-        return ""
+        return "", Usage()
     try:
-        audio = synthesize(text)
+        audio, usage = synthesize(text)
     except TTSUnavailable:
         logger.info("TTS skipped key=%s reason=tts_unavailable", key)
-        return ""
+        return "", Usage()
     store_audio(key, audio)
-    return key
+    return key, usage
 
 
 @register("quests.generate_challenge_audio")
@@ -49,15 +51,31 @@ def generate_challenge_audio(challenge_id: str) -> dict[str, str] | str:
 
     updates = {}
     narration_text = challenge.spoken_text or challenge.display_text
-    if narration_text:
-        updates["audio_url"] = _synthesize_and_store(
-            narration_text, f"tts/{challenge.quest_version_id}/{challenge_id}.mp3"
-        )
-    if challenge.hint_text:
-        updates["hint_audio_url"] = _synthesize_and_store(
-            challenge.hint_text,
-            f"tts/{challenge.quest_version_id}/{challenge_id}-hint.mp3",
-        )
+    narration_key, narration_usage = _synthesize_and_store(
+        narration_text, f"tts/{challenge.quest_version_id}/{challenge_id}.mp3"
+    )
+    if narration_key:
+        updates["audio_url"] = narration_key
+    hint_key, hint_usage = _synthesize_and_store(
+        challenge.hint_text,
+        f"tts/{challenge.quest_version_id}/{challenge_id}-hint.mp3",
+    )
+    if hint_key:
+        updates["hint_audio_url"] = hint_key
+
+    combined_usage = Usage(
+        prompt_tokens=narration_usage.prompt_tokens + hint_usage.prompt_tokens,
+        completion_tokens=(
+            narration_usage.completion_tokens + hint_usage.completion_tokens
+        ),
+        estimated_chars=narration_usage.estimated_chars + hint_usage.estimated_chars,
+    )
+    logger.info(
+        "TTS job usage challenge_id=%s tokens=%s chars=%s",
+        challenge_id,
+        combined_usage.total_tokens,
+        combined_usage.estimated_chars,
+    )
 
     if not updates:
         logger.info("TTS job skipped challenge_id=%s reason=no_text", challenge_id)

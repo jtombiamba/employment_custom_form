@@ -6,7 +6,7 @@ import time
 from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import CircuitOpenError, QuestGenerationError
 from apps.quests.services.providers.breaker import get_breaker
-from apps.quests.types import ChallengeDict
+from apps.quests.services.usage import GenerationResult
 
 __all__ = ["QuestGenerationError", "generate_challenges"]
 
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 def generate_challenges(
     *, grade: str, subject: str, topic: str, count: int
-) -> list[ChallengeDict]:
+) -> GenerationResult:
     provider = provider_name("text")
     logger.info(
         "AI text request provider=%s grade=%s subject=%s topic=%s count=%s",
@@ -29,11 +29,11 @@ def generate_challenges(
     try:
         breaker = get_breaker("text", provider)
         if breaker is None:
-            challenges = get_provider("text").generate_challenges(
+            result = get_provider("text").generate_challenges(
                 grade=grade, subject=subject, topic=topic, count=count
             )
         else:
-            challenges = breaker.call(
+            result = breaker.call(
                 get_provider("text").generate_challenges,
                 grade=grade,
                 subject=subject,
@@ -55,9 +55,10 @@ def generate_challenges(
         raise
     duration_ms = (time.monotonic() - start) * 1000
     logger.info(
-        "AI text request succeeded provider=%s challenges=%s duration_ms=%.0f",
+        "AI text request succeeded provider=%s challenges=%s tokens=%s duration_ms=%.0f",
         provider,
-        len(challenges),
+        len(result.challenges),
+        result.usage.total_tokens,
         duration_ms,
     )
-    return challenges
+    return result

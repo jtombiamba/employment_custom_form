@@ -118,7 +118,7 @@ def test_gemini_text_request_shape():
     result = GeminiTextProvider(client=client).generate_challenges(
         grade="CP", subject="math", topic="", count=1
     )
-    assert result == [{"subject": "math"}]
+    assert result.challenges == [{"subject": "math"}]
 
     kwargs = client.chat_kwargs
     assert kwargs["model"] == "gemini-2.5-flash-lite"
@@ -169,7 +169,7 @@ def test_qwen_text_request_shape():
     result = QwenTextProvider(client=client).generate_challenges(
         grade="CP", subject="math", topic="", count=1
     )
-    assert result == [{"subject": "math"}]
+    assert result.challenges == [{"subject": "math"}]
 
     kwargs = client.chat_kwargs
     assert kwargs["model"] == "qwen-plus"

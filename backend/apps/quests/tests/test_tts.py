@@ -11,13 +11,14 @@ def test_synthesize_raises_tts_unavailable_when_mock(monkeypatch):
 
 
 def test_synthesize_and_store_skips_on_tts_unavailable(monkeypatch):
+    from apps.quests.services.usage import Usage
     from apps.quests.tasks import _synthesize_and_store
 
     def boom(text):
         raise TTSUnavailable("TTS indisponible (mode mock)")
 
     monkeypatch.setattr("apps.quests.tasks.synthesize", boom)
-    assert _synthesize_and_store("Bonjour", "tts/x.mp3") == ""
+    assert _synthesize_and_store("Bonjour", "tts/x.mp3") == ("", Usage())
 
 
 def test_synthesize_and_store_propagates_transient_error(monkeypatch):

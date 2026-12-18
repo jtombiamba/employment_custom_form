@@ -376,7 +376,7 @@ class QuestGenerateView(APIView):
 
         require_credit(request.user.id)
         try:
-            challenges = generate_challenges(
+            result = generate_challenges(
                 grade=data["grade"],
                 subject=data["subject"],
                 topic=data.get("topic", ""),
@@ -385,4 +385,4 @@ class QuestGenerateView(APIView):
         except Exception:
             refund_credit(request.user.id)
             raise
-        return Response({"challenges": challenges})
+        return Response({"challenges": result.challenges})

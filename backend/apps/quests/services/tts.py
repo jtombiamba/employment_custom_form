@@ -13,6 +13,7 @@ from apps.quests.services.providers.base import (
 )
 from apps.quests.services.providers.breaker import get_breaker
 from apps.quests.services.transcoding import wav_to_mp3
+from apps.quests.services.usage import Usage, tts_usage
 
 __all__ = ["TTSSynthesisError", "TTSUnavailable", "synthesize", "tts_available"]
 
@@ -24,7 +25,8 @@ def tts_available() -> bool:
     return provider_name("tts") != "mock"
 
 
-def synthesize(text: str) -> bytes:
+def synthesize(text: str) -> tuple[bytes, Usage]:
+    """Synthesize ``text`` and return ``(audio_bytes, usage)``."""
     provider = provider_name("tts")
     if not tts_available():
         logger.info(
@@ -55,10 +57,12 @@ def synthesize(text: str) -> bytes:
         )
         raise
     duration_ms = (time.monotonic() - start) * 1000
+    usage = tts_usage(text)
     logger.info(
-        "AI tts request succeeded provider=%s audio_bytes=%s duration_ms=%.0f",
+        "AI tts request succeeded provider=%s audio_bytes=%s tokens=%s duration_ms=%.0f",
         provider,
         len(audio),
+        usage.total_tokens,
         duration_ms,
     )
-    return audio
+    return audio, usage

@@ -22,7 +22,8 @@ from apps.quests.services.providers.base import (
     QuestGenerationError,
     TTSSynthesisError,
 )
-from apps.quests.types import ChallengeDict, RecognitionResult
+from apps.quests.services.usage import GenerationResult, Usage
+from apps.quests.types import RecognitionResult
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ class QwenTextProvider:
 
     def generate_challenges(
         self, *, grade: str, subject: str, topic: str, count: int
-    ) -> list[ChallengeDict]:
+    ) -> GenerationResult:
         system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
         start = time.monotonic()
@@ -91,15 +92,23 @@ class QwenTextProvider:
             ) from exc
         duration_ms = (time.monotonic() - start) * 1000
         usage = getattr(response, "usage", None)
+        prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
+        completion_tokens = getattr(usage, "completion_tokens", 0) or 0
         logger.info(
             "AI text call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
             settings.QWEN_MODEL,
             duration_ms,
-            getattr(usage, "prompt_tokens", None),
-            getattr(usage, "completion_tokens", None),
+            prompt_tokens,
+            completion_tokens,
         )
         content = response.choices[0].message.content
-        return json.loads(content)["challenges"]
+        return GenerationResult(
+            challenges=json.loads(content)["challenges"],
+            usage=Usage(
+                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+            ),
+            provider="qwen",
+        )
 
 
 class QwenVisionProvider:

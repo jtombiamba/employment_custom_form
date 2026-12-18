@@ -56,4 +56,7 @@ def test_synthesize_transcodes_provider_output(monkeypatch):
     monkeypatch.setattr(tts_module, "get_provider", lambda cap: FakeProvider())
     monkeypatch.setattr(tts_module, "wav_to_mp3", lambda wav: b"MP3")
 
-    assert tts_module.synthesize("Bonjour") == b"MP3"
+    audio, usage = tts_module.synthesize("Bonjour")
+    assert audio == b"MP3"
+    assert usage.estimated_chars == len("Bonjour")
+    assert usage.total_tokens > 0

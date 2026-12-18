@@ -2,7 +2,8 @@
 
 from typing import Protocol
 
-from apps.quests.types import ChallengeDict, RecognitionResult
+from apps.quests.services.usage import GenerationResult
+from apps.quests.types import RecognitionResult
 
 
 class AIProviderError(Exception):
@@ -42,8 +43,8 @@ class TextProvider(Protocol):
 
     def generate_challenges(
         self, *, grade: str, subject: str, topic: str, count: int
-    ) -> list[ChallengeDict]:
-        """Return a list of challenge dicts."""
+    ) -> GenerationResult:
+        """Return challenges plus the token usage of the call."""
 
 
 class VisionProvider(Protocol):
