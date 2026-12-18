@@ -2,9 +2,17 @@
 
 import uuid
 
+from django.db.models import Sum
 from rest_framework.exceptions import NotFound, PermissionDenied
 
-from apps.quests.models import Attempt, Challenge, Playthrough, Quest, QuestVersion
+from apps.quests.models import (
+    Attempt,
+    Challenge,
+    Playthrough,
+    Quest,
+    QuestVersion,
+    TokenUsage,
+)
 
 
 def get_published_version(pin: str) -> QuestVersion:
@@ -100,4 +108,19 @@ def get_playthrough_attempts(playthrough: Playthrough) -> list[Attempt]:
         Attempt.objects.filter(playthrough=playthrough)
         .select_related("challenge")
         .order_by("created_at", "id")
+    )
+
+
+def challenge_has_tts_usage(challenge: Challenge) -> bool:
+    """Return True when TTS usage has already been recorded for ``challenge``."""
+    return TokenUsage.objects.filter(challenge=challenge, capability="tts").exists()
+
+
+def get_tts_total_tokens(challenge: Challenge) -> int:
+    """Return the total TTS tokens recorded for ``challenge`` (0 when none)."""
+    return (
+        TokenUsage.objects.filter(challenge=challenge, capability="tts").aggregate(
+            total=Sum("total_tokens")
+        )["total"]
+        or 0
     )

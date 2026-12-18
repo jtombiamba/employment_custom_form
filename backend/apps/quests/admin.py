@@ -7,6 +7,7 @@ from apps.quests.models import (
     Playthrough,
     Quest,
     QuestVersion,
+    TokenUsage,
 )
 
 
@@ -57,3 +58,17 @@ class PlaythroughAdmin(admin.ModelAdmin):
 class AttemptAdmin(admin.ModelAdmin):
     list_display = ("challenge", "playthrough", "is_correct", "points_awarded")
     list_filter = ("is_correct",)
+
+
+@admin.register(TokenUsage)
+class TokenUsageAdmin(admin.ModelAdmin):
+    list_display = (
+        "capability",
+        "provider",
+        "challenge",
+        "total_tokens",
+        "estimated_chars",
+        "created_at",
+    )
+    list_filter = ("capability", "provider")
+    search_fields = ("challenge__display_text", "challenge__topic")

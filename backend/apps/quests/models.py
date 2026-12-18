@@ -205,6 +205,44 @@ class Playthrough(UUIDMixin, TimestampMixin):
         return f"{self.quest.title} ({self.status})"
 
 
+class TokenUsage(UUIDMixin, TimestampMixin):
+    """Token/character usage of a single AI call.
+
+    Linked to the challenge that triggered it when applicable (TTS narration /
+    hint). Text generation calls are not tied to a challenge yet, so ``challenge``
+    stays ``null`` for them. ``estimated_chars`` records the source text length
+    when the provider bills per character (TTS) and no token count is returned.
+    """
+
+    CAPABILITY_CHOICES = (
+        ("text", "Text generation"),
+        ("vision", "Vision recognition"),
+        ("tts", "Text-to-speech"),
+    )
+
+    challenge = models.ForeignKey(
+        Challenge,
+        on_delete=models.CASCADE,
+        related_name="token_usages",
+        db_column="challenge_id",
+        null=True,
+        blank=True,
+    )
+    capability = models.CharField(max_length=10, choices=CAPABILITY_CHOICES)
+    provider = models.CharField(max_length=20)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    total_tokens = models.PositiveIntegerField(default=0)
+    estimated_chars = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "token_usages"
+        ordering = ["created_at"]  # noqa: RUF012
+
+    def __str__(self):
+        return f"{self.capability} ({self.total_tokens} tokens)"
+
+
 class Attempt(UUIDMixin, TimestampMixin):
     playthrough = models.ForeignKey(
         Playthrough,
