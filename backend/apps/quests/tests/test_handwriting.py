@@ -7,6 +7,7 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.quests.models import Challenge, Playthrough, Quest, QuestVersion
+from apps.quests.tests.conftest import make_share_link
 
 
 @pytest.fixture
@@ -16,7 +17,6 @@ def handwriting_version(user):
         quest=quest,
         status="published",
         published_at=timezone.now(),
-        share_pin="654321",
     )
     Challenge.objects.create(
         quest_version=version,
@@ -30,6 +30,7 @@ def handwriting_version(user):
         recognition_mode="word_text",
         points=15,
     )
+    make_share_link(version, "654321")
     return version
 
 
@@ -40,7 +41,6 @@ def dictee_version(user):
         quest=quest,
         status="published",
         published_at=timezone.now(),
-        share_pin="112233",
     )
     Challenge.objects.create(
         quest_version=version,
@@ -55,6 +55,7 @@ def dictee_version(user):
         recognition_mode="word_text",
         points=20,
     )
+    make_share_link(version, "112233")
     return version
 
 
@@ -65,7 +66,6 @@ def number_version(user):
         quest=quest,
         status="published",
         published_at=timezone.now(),
-        share_pin="445566",
     )
     Challenge.objects.create(
         quest_version=version,
@@ -78,6 +78,7 @@ def number_version(user):
         recognition_mode="numeric_digit",
         points=15,
     )
+    make_share_link(version, "445566")
     return version
 
 
@@ -93,7 +94,7 @@ def make_png():
 @pytest.mark.django_db
 class TestHandwritingRecognition:
     def test_handwriting_attempt_via_image(self, api_client, handwriting_version):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -109,7 +110,7 @@ class TestHandwritingRecognition:
         assert resp.data["transcribed_text"] == "chat"
 
     def test_dictee_attempt_via_image(self, api_client, dictee_version):
-        pin = dictee_version.share_pin
+        pin = "112233"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         assert challenges[0]["input_type"] == "dictee"
         assert challenges[0]["show_letter_boxes"] is True
@@ -128,7 +129,7 @@ class TestHandwritingRecognition:
         assert resp.data["transcribed_text"] == "la pomme"
 
     def test_handwriting_attempt_requires_image(self, api_client, handwriting_version):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -146,7 +147,7 @@ class TestHandwritingRecognition:
     ):
         from apps.quests.services.providers.base import VisionUnavailable
 
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -168,7 +169,7 @@ class TestHandwritingRecognition:
     def test_handwriting_requires_image_error_code(
         self, api_client, handwriting_version
     ):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -183,7 +184,7 @@ class TestHandwritingRecognition:
         assert resp.data["code"] == "IMAGE_REQUIRED"
 
     def test_image_too_large_returns_413(self, api_client, handwriting_version):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -213,7 +214,7 @@ class TestDictationAttemptLimit:
 
         monkeypatch.setattr("apps.quests.services.attempts.recognize", wrong)
 
-        pin = dictee_version.share_pin
+        pin = "112233"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -245,7 +246,7 @@ class TestDictationAttemptLimit:
     def test_limit_does_not_apply_to_other_input_types(
         self, api_client, number_version
     ):
-        pin = number_version.share_pin
+        pin = "445566"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -265,7 +266,7 @@ class TestDictationAttemptLimit:
 @pytest.mark.django_db
 class TestHandwritingImageStorage:
     def test_image_not_stored_by_default(self, api_client, handwriting_version):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -282,7 +283,7 @@ class TestHandwritingImageStorage:
 
     @override_settings(STORE_HANDWRITING_IMAGES=True)
     def test_image_stored_when_enabled(self, api_client, handwriting_version):
-        pin = handwriting_version.share_pin
+        pin = "654321"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"

@@ -12,21 +12,8 @@ from apps.quests.models import (
     Playthrough,
     Quest,
     QuestShareLink,
-    QuestVersion,
     TokenUsage,
 )
-
-
-def get_published_version(pin: str) -> QuestVersion:
-    """Return the published, non-archived quest version for ``pin``."""
-    try:
-        return QuestVersion.objects.select_related("quest").get(
-            share_pin=pin,
-            status="published",
-            quest__is_archived=False,
-        )
-    except QuestVersion.DoesNotExist:
-        raise NotFound("Quête introuvable.") from None
 
 
 def get_share_link(pin: str) -> QuestShareLink:

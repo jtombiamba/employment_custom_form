@@ -8,11 +8,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.quests.models import Attempt, Playthrough
+from apps.quests.models import Attempt
+from apps.quests.repositories import create_playthrough
 from apps.quests.selectors import (
     get_active_playthrough,
     get_challenge,
-    get_published_version,
+    get_share_link,
 )
 from apps.quests.services.attempts import submit_attempt
 from apps.quests.services.audio_storage import audio_url
@@ -21,10 +22,6 @@ from apps.quests.services.recognize import (
     HandwritingRecognitionError,
     VisionUnavailable,
 )
-
-
-class PlaythroughCreateSerializer(serializers.Serializer):
-    child_name = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class AttemptSubmitSerializer(serializers.Serializer):
@@ -42,7 +39,8 @@ class PublicQuestView(APIView):
     permission_classes = (AllowAny,)
 
     def get(self, request: Request, pin: str) -> Response:
-        version = get_published_version(pin)
+        link = get_share_link(pin)
+        version = link.quest_version
         quest = version.quest
         challenges = version.challenges.all().prefetch_related("options")
         return Response(
@@ -51,6 +49,8 @@ class PublicQuestView(APIView):
                 "title": quest.title,
                 "theme": quest.theme,
                 "target_grade": quest.target_grade,
+                "child_id": str(link.child_id),
+                "child_name": link.child.name,
                 "settings": quest.settings,
                 "challenges": [
                     {
@@ -89,13 +89,11 @@ class PublicPlaythroughCreateView(APIView):
     permission_classes = (AllowAny,)
 
     def post(self, request: Request, pin: str) -> Response:
-        version = get_published_version(pin)
-        serializer = PlaythroughCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        playthrough = Playthrough.objects.create(
-            quest=version.quest,
-            quest_version=version,
-            child_name=serializer.validated_data.get("child_name", ""),
+        link = get_share_link(pin)
+        playthrough = create_playthrough(
+            quest=link.quest_version.quest,
+            quest_version=link.quest_version,
+            child=link.child,
         )
         return Response({"playthrough_id": str(playthrough.id)})
 

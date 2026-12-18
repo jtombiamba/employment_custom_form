@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts.models import Child
 from apps.quests.models import (
     Challenge,
+    Playthrough,
     Quest,
     QuestShareLink,
     QuestVersion,
@@ -39,9 +40,14 @@ def create_token_usage(
 
 
 def create_share_link(
-    *, quest_version: QuestVersion, child: Child, pin: str
+    *, quest_version: QuestVersion, child: Child, pin: str | None = None
 ) -> QuestShareLink:
-    """Mint a single per-child share link for a published version."""
+    """Mint a single per-child share link for a published version.
+
+    Generates a unique 6-digit ``pin`` when none is provided.
+    """
+    if pin is None:
+        pin = QuestShareLink._generate_unique_pin()
     return QuestShareLink.objects.create(
         quest_version=quest_version, child=child, pin=pin
     )
@@ -50,6 +56,23 @@ def create_share_link(
 def revoke_share_links(quest_version: QuestVersion) -> int:
     """Delete every share link of ``quest_version`` (used on re-publish)."""
     return QuestShareLink.objects.filter(quest_version=quest_version).delete()[0]
+
+
+def revoke_quest_share_links(quest_id) -> int:
+    """Delete every share link belonging to any version of ``quest_id``."""
+    return QuestShareLink.objects.filter(quest_version__quest_id=quest_id).delete()[0]
+
+
+def create_playthrough(
+    *, quest: Quest, quest_version: QuestVersion, child: Child | None = None
+) -> Playthrough:
+    """Start a playthrough, snapshotting the child's name when linked."""
+    return Playthrough.objects.create(
+        quest=quest,
+        quest_version=quest_version,
+        child=child,
+        child_name=child.name if child else "",
+    )
 
 
 def archive_published_versions(quest_id) -> int:

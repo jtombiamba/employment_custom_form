@@ -141,7 +141,6 @@ class QuestVersionSerializer(serializers.ModelSerializer):
             "version_number",
             "status",
             "published_at",
-            "share_pin",
             "created_at",
             "updated_at",
             "challenges",
@@ -149,7 +148,6 @@ class QuestVersionSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "quest_id",
-            "share_pin",
             "published_at",
             "created_at",
             "updated_at",
@@ -260,3 +258,14 @@ class QuestGenerateSerializer(serializers.Serializer):
     )
     topic = serializers.CharField(required=False, allow_blank=True, default="")
     count = serializers.IntegerField(min_value=1, max_value=15, default=5)
+
+
+class QuestPublishSerializer(serializers.Serializer):
+    """Select the children who receive a share link when publishing."""
+
+    child_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        min_length=1,
+        allow_empty=False,
+        help_text="Children to mint a per-child share link for.",
+    )

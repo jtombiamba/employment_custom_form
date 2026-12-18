@@ -32,10 +32,10 @@ class QuestAdmin(admin.ModelAdmin):
 
 @admin.register(QuestVersion)
 class QuestVersionAdmin(admin.ModelAdmin):
-    list_display = ("quest", "version_number", "status", "published_at", "share_pin")
+    list_display = ("quest", "version_number", "status", "published_at")
     list_filter = ("status",)
-    search_fields = ("quest__title", "share_pin")
-    readonly_fields = ("share_pin", "published_at")
+    search_fields = ("quest__title",)
+    readonly_fields = ("published_at",)
     inlines = (ChallengeInline,)
 
 

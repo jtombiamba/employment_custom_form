@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from apps.quests.models import Challenge, Quest, QuestVersion
 from apps.quests.services.providers.base import QuestGenerationError
+from apps.quests.tests.conftest import make_share_link
 
 
 @pytest.fixture
@@ -13,7 +14,6 @@ def handwriting_version(user):
         quest=quest,
         status="published",
         published_at=timezone.now(),
-        share_pin="999001",
     )
     Challenge.objects.create(
         quest_version=version,
@@ -26,6 +26,7 @@ def handwriting_version(user):
         recognition_mode="word_text",
         points=15,
     )
+    make_share_link(version, "999001")
     return version
 
 
@@ -86,7 +87,7 @@ class TestQuestGenerateCredits:
 @pytest.mark.django_db
 class TestDictationCredits:
     def _submit_handwriting(self, api_client, version):
-        pin = version.share_pin
+        pin = "999001"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -127,7 +128,7 @@ class TestDictationCredits:
 
         monkeypatch.setattr("apps.quests.services.attempts.recognize", wrong)
 
-        pin = handwriting_version.share_pin
+        pin = "999001"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"

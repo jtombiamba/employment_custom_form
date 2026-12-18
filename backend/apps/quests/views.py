@@ -2,7 +2,6 @@ import uuid
 
 from django.db import models, transaction
 from django.db.models import Count, Prefetch, QuerySet
-from django.utils import timezone
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -10,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.selectors import get_active_children
 from apps.accounts.services.credits import (
     InsufficientCreditsError,
     credit_cost_for_tokens,
@@ -35,12 +35,14 @@ from apps.quests.serializers import (
     ChallengeWriteSerializer,
     QuestCreateSerializer,
     QuestGenerateSerializer,
+    QuestPublishSerializer,
     QuestSerializer,
     QuestUpdateSerializer,
     QuestVersionSerializer,
 )
 from apps.quests.services.ai import generate_challenges
 from apps.quests.services.billing import record_usage
+from apps.quests.services.publish import publish_version
 from apps.quests.services.report import (
     aggregate_challenges,
     aggregate_topics,
@@ -146,6 +148,7 @@ class QuestReportView(APIView):
                     {
                         "id": str(p.id),
                         "child_name": p.child_name,
+                        "child_id": str(p.child_id) if p.child_id else None,
                         "status": p.status,
                         "score": p.score,
                         "completed_at": p.completed_at,
@@ -273,20 +276,19 @@ class QuestVersionPublishView(APIView):
         if version.status != "draft":
             raise PermissionDenied("Seule une version en brouillon peut être publiée.")
 
+        serializer = QuestPublishSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        child_ids = serializer.validated_data["child_ids"]
+
+        children_by_id = {
+            child.id: child for child in get_active_children(request.user.id, child_ids)
+        }
+        if len(children_by_id) != len(set(child_ids)):
+            raise ValidationError("Certains enfants sont introuvables.")
+        children = [children_by_id[cid] for cid in child_ids]
+
         with transaction.atomic():
-            QuestVersion.objects.filter(quest_id=quest_id, status="published").update(
-                status="archived"
-            )
-
-            version.status = "published"
-            version.published_at = timezone.now()
-            version.share_pin = QuestVersion._generate_unique_pin()
-            version.save(update_fields=["status", "published_at", "share_pin"])
-
-            quest = version.quest
-            quest.status = "published"
-            quest.published_at = version.published_at
-            quest.save(update_fields=["status", "published_at"])
+            links = publish_version(version=version, children=children)
 
             # Fan out one durable job per challenge so each challenge's audio
             # is synthesized and stored independently (and retried in isolation).
@@ -299,7 +301,20 @@ class QuestVersionPublishView(APIView):
 
         transaction.on_commit(lambda: run_due_jobs.delay())
 
-        return Response(QuestVersionSerializer(version).data, status=status.HTTP_200_OK)
+        return Response(
+            {
+                **QuestVersionSerializer(version).data,
+                "share_links": [
+                    {
+                        "child_id": str(link.child_id),
+                        "child_name": link.child.name,
+                        "pin": link.pin,
+                    }
+                    for link in links
+                ],
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ChallengeListCreateView(generics.ListCreateAPIView):

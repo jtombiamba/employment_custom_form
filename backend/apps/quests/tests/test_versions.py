@@ -1,11 +1,17 @@
 import pytest
 
-from apps.quests.models import Challenge, Quest, QuestVersion
+from apps.accounts.models import Child
+from apps.quests.models import Challenge, Quest, QuestShareLink, QuestVersion
 
 
 @pytest.fixture
 def quest(user):
     return Quest.objects.create(owner=user, title="Versionné", target_grade="CE1")
+
+
+@pytest.fixture
+def child(user):
+    return Child.objects.create(parent=user, name="Léa")
 
 
 def make_challenge(version, display_text="1 + 1 = ?", expected_answer="2"):
@@ -18,10 +24,18 @@ def make_challenge(version, display_text="1 + 1 = ?", expected_answer="2"):
     )
 
 
-def publish(auth_client, version):
+def publish(auth_client, version, child):
     return auth_client.post(
-        f"/api/quests/{version.quest_id}/versions/{version.id}/publish/"
+        f"/api/quests/{version.quest_id}/versions/{version.id}/publish/",
+        {"child_ids": [str(child.id)]},
+        format="json",
     )
+
+
+def publish_pin(auth_client, version, child):
+    resp = publish(auth_client, version, child)
+    assert resp.status_code == 200
+    return resp.data["share_links"][0]["pin"]
 
 
 def create_new(auth_client, quest):
@@ -30,10 +44,10 @@ def create_new(auth_client, quest):
 
 @pytest.mark.django_db
 class TestQuestVersions:
-    def test_new_version_copies_published_challenges(self, auth_client, quest):
+    def test_new_version_copies_published_challenges(self, auth_client, quest, child):
         v1 = QuestVersion.objects.create(quest=quest)
         make_challenge(v1, "1 + 1 = ?")
-        assert publish(auth_client, v1).status_code == 200
+        assert publish(auth_client, v1, child).status_code == 200
 
         resp = create_new(auth_client, quest)
         assert resp.status_code == 201
@@ -81,59 +95,59 @@ class TestQuestVersions:
 @pytest.mark.django_db
 class TestPublishLifecycle:
     def test_republish_archives_old_and_issues_new_pin(
-        self, auth_client, api_client, quest
+        self, auth_client, api_client, quest, child
     ):
         v1 = QuestVersion.objects.create(quest=quest)
         make_challenge(v1)
-        assert publish(auth_client, v1).status_code == 200
+        pin1 = publish_pin(auth_client, v1, child)
         v1.refresh_from_db()
-        pin1 = v1.share_pin
 
         resp = create_new(auth_client, quest)
         v2 = QuestVersion.objects.get(id=resp.data["id"])
-        assert publish(auth_client, v2).status_code == 200
+        pin2 = publish_pin(auth_client, v2, child)
 
         v1.refresh_from_db()
         v2.refresh_from_db()
         assert v1.status == "archived"
         assert v2.status == "published"
-        assert v2.share_pin != pin1
+        assert pin2 != pin1
 
         assert api_client.get(f"/api/public/quests/{pin1}/").status_code == 404
-        assert api_client.get(f"/api/public/quests/{v2.share_pin}/").status_code == 200
+        assert api_client.get(f"/api/public/quests/{pin2}/").status_code == 200
 
-    def test_only_one_published_version(self, auth_client, quest):
+    def test_only_one_published_version(self, auth_client, quest, child):
         v1 = QuestVersion.objects.create(quest=quest)
         make_challenge(v1)
-        publish(auth_client, v1)
+        publish(auth_client, v1, child)
 
         v2 = QuestVersion.objects.create(quest=quest)
         make_challenge(v2, "2 + 2 = ?")
-        publish(auth_client, v2)
+        publish(auth_client, v2, child)
 
         assert QuestVersion.objects.filter(quest=quest, status="published").count() == 1
 
-    def test_draft_version_not_served(self, api_client, quest):
+    def test_draft_version_not_served(self, api_client, quest, child):
         version = QuestVersion.objects.create(quest=quest)
-        version.share_pin = "111111"
-        version.save(update_fields=["share_pin"])
+        QuestShareLink.objects.create(quest_version=version, child=child, pin="111111")
         assert api_client.get("/api/public/quests/111111/").status_code == 404
 
-    def test_playthrough_keeps_original_version(self, auth_client, api_client, quest):
+    def test_playthrough_keeps_original_version(
+        self, auth_client, api_client, quest, child
+    ):
         v1 = QuestVersion.objects.create(quest=quest)
         make_challenge(v1, "3 + 3 = ?", expected_answer="6")
-        assert publish(auth_client, v1).status_code == 200
+        pin1 = publish_pin(auth_client, v1, child)
         v1.refresh_from_db()
 
         start = api_client.post(
-            f"/api/public/quests/{v1.share_pin}/playthroughs/", format="json"
+            f"/api/public/quests/{pin1}/playthroughs/", format="json"
         )
         playthrough_id = start.data["playthrough_id"]
 
         resp = create_new(auth_client, quest)
         v2 = QuestVersion.objects.get(id=resp.data["id"])
         make_challenge(v2, "9 + 9 = ?")
-        publish(auth_client, v2)
+        publish(auth_client, v2, child)
 
         c1 = v1.challenges.first()
         attempt = api_client.post(

@@ -72,7 +72,6 @@ class QuestVersion(UUIDMixin, TimestampMixin):
     version_number = models.PositiveIntegerField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
     published_at = models.DateTimeField(null=True, blank=True)
-    share_pin = models.CharField(max_length=6, blank=True, null=True, unique=True)
 
     class Meta:
         db_table = "quest_versions"
@@ -89,13 +88,6 @@ class QuestVersion(UUIDMixin, TimestampMixin):
             )["version_number__max"]
             self.version_number = (max_version or 0) + 1
         super().save(*args, **kwargs)
-
-    @staticmethod
-    def _generate_unique_pin():
-        while True:
-            pin = f"{random.randint(100000, 999999)}"
-            if not QuestVersion.objects.filter(share_pin=pin).exists():
-                return pin
 
 
 class QuestShareLink(UUIDMixin, TimestampMixin):

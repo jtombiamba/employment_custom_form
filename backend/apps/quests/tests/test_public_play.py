@@ -8,6 +8,7 @@ from apps.quests.models import (
     Quest,
     QuestVersion,
 )
+from apps.quests.tests.conftest import make_share_link
 
 
 @pytest.fixture
@@ -16,10 +17,7 @@ def published_version(user):
         owner=user, title="Aventure", target_grade="CE1", subject="math"
     )
     version = QuestVersion.objects.create(
-        quest=quest,
-        status="published",
-        published_at=timezone.now(),
-        share_pin="123456",
+        quest=quest, status="published", published_at=timezone.now()
     )
     c1 = Challenge.objects.create(
         quest_version=version,
@@ -41,19 +39,22 @@ def published_version(user):
         points=15,
     )
     ChallengeOption.objects.create(challenge=c1, order_index=0, label="x", value="x")
+    make_share_link(version, "123456", name="Léo")
     return version
 
 
 @pytest.mark.django_db
 class TestPublicQuest:
     def test_get_quest_by_pin(self, api_client, published_version):
-        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        resp = api_client.get("/api/public/quests/123456/")
         assert resp.status_code == 200
         assert resp.data["title"] == "Aventure"
+        assert resp.data["child_name"] == "Léo"
+        assert resp.data["child_id"]
         assert len(resp.data["challenges"]) == 2
 
     def test_quest_does_not_leak_answers(self, api_client, published_version):
-        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        resp = api_client.get("/api/public/quests/123456/")
         challenge = resp.data["challenges"][0]
         assert "expected_answer" not in challenge
         assert "accepted_aliases" not in challenge
@@ -67,7 +68,7 @@ class TestPublicQuest:
         challenge.hint_audio_url = f"tts/{published_version.id}/{challenge.id}-hint.mp3"
         challenge.save(update_fields=["audio_url", "hint_audio_url"])
 
-        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        resp = api_client.get("/api/public/quests/123456/")
         served = resp.data["challenges"][0]
 
         assert served["audio_url"].endswith(
@@ -78,7 +79,7 @@ class TestPublicQuest:
         )
 
     def test_empty_audio_key_stays_empty(self, api_client, published_version):
-        resp = api_client.get(f"/api/public/quests/{published_version.share_pin}/")
+        resp = api_client.get("/api/public/quests/123456/")
         challenge = resp.data["challenges"][0]
         assert challenge["audio_url"] == ""
         assert challenge["hint_audio_url"] == ""
@@ -87,18 +88,20 @@ class TestPublicQuest:
 @pytest.mark.django_db
 class TestPublicPlaythrough:
     def test_full_playthrough_flow(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
 
         quest_resp = api_client.get(f"/api/public/quests/{pin}/")
         challenges = quest_resp.data["challenges"]
 
         start_resp = api_client.post(
-            f"/api/public/quests/{pin}/playthroughs/",
-            {"child_name": "Léo"},
-            format="json",
+            f"/api/public/quests/{pin}/playthroughs/", format="json"
         )
         assert start_resp.status_code == 200
         playthrough_id = start_resp.data["playthrough_id"]
+
+        playthrough = Playthrough.objects.get(id=playthrough_id)
+        assert playthrough.child_name == "Léo"
+        assert playthrough.child_id is not None
 
         attempt_resp = api_client.post(
             f"/api/public/playthroughs/{playthrough_id}/attempts/",
@@ -127,7 +130,7 @@ class TestPublicPlaythrough:
         assert complete_resp.data["total_points"] == 30
 
     def test_numeric_alias_accepted(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         start_resp = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -145,7 +148,7 @@ class TestPublicPlaythrough:
     def test_completed_playthrough_rejects_attempts(
         self, api_client, published_version
     ):
-        pin = published_version.share_pin
+        pin = "123456"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         start_resp = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -166,7 +169,7 @@ class TestPublicPlaythrough:
 @pytest.mark.django_db
 class TestPublicAttemptSkip:
     def test_skip_records_skipped_attempt(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -189,7 +192,7 @@ class TestPublicAttemptSkip:
         assert attempt.is_correct is False
 
     def test_skip_rejected_when_completed(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
@@ -206,7 +209,7 @@ class TestPublicAttemptSkip:
         assert resp.status_code == 403
 
     def test_skip_unknown_challenge_returns_404(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"
         ).data["playthrough_id"]
@@ -256,7 +259,7 @@ class TestGrading:
         assert grade_answer(challenge, "chien") is False
 
     def test_retry_count_increments(self, api_client, published_version):
-        pin = published_version.share_pin
+        pin = "123456"
         challenges = api_client.get(f"/api/public/quests/{pin}/").data["challenges"]
         playthrough_id = api_client.post(
             f"/api/public/quests/{pin}/playthroughs/", format="json"

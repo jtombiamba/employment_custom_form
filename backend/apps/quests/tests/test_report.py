@@ -1,6 +1,7 @@
 import pytest
 from django.utils import timezone
 
+from apps.accounts.models import Child
 from apps.quests.models import Attempt, Challenge, Playthrough, Quest, QuestVersion
 
 
@@ -101,3 +102,21 @@ class TestQuestReport:
     def test_report_non_owner_forbidden(self, other_client, quest_with_playthroughs):
         resp = other_client.get(f"/api/quests/{quest_with_playthroughs.id}/report/")
         assert resp.status_code == 404
+
+    def test_report_playthrough_includes_child_id(self, auth_client, user):
+        quest = Quest.objects.create(owner=user, title="R")
+        version = QuestVersion.objects.create(
+            quest=quest, status="published", published_at=timezone.now()
+        )
+        child = Child.objects.create(parent=user, name="Léa")
+        Playthrough.objects.create(
+            quest=quest,
+            quest_version=version,
+            child=child,
+            child_name="Léa",
+            status="completed",
+        )
+        resp = auth_client.get(f"/api/quests/{quest.id}/report/")
+        assert resp.status_code == 200
+        assert resp.data["playthroughs"][0]["child_id"] == str(child.id)
+        assert resp.data["playthroughs"][0]["child_name"] == "Léa"
