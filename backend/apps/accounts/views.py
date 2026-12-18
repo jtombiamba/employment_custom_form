@@ -11,7 +11,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts.authentication import CookieJWTAuthentication
+from apps.accounts.models import Child
 from apps.accounts.serializers import (
+    ChildSerializer,
     LoginSerializer,
     RegisterSerializer,
     UserSerializer,
@@ -129,3 +131,32 @@ class TopupView(APIView):
     def post(self, request):
         topup(request.user)
         return Response(UserSerializer(request.user).data)
+
+
+class ChildListCreateView(generics.ListCreateAPIView):
+    """List and create the authenticated parent's children."""
+
+    serializer_class = ChildSerializer
+    permission_classes = (IsAuthenticated,)
+
+    def get_queryset(self):
+        return Child.objects.filter(parent=self.request.user, is_active=True)
+
+    def perform_create(self, serializer):
+        serializer.save(parent=self.request.user)
+
+
+class ChildDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Rename or soft-delete a child (deletion keeps historical reports)."""
+
+    serializer_class = ChildSerializer
+    permission_classes = (IsAuthenticated,)
+    lookup_field = "id"
+    lookup_url_kwarg = "id"
+
+    def get_queryset(self):
+        return Child.objects.filter(parent=self.request.user, is_active=True)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=["is_active"])
