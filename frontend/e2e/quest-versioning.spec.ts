@@ -14,18 +14,25 @@ async function register(page: Page, email: string) {
   await page.locator("#reg-email").fill(email);
   await page.locator("#reg-password").fill("password123");
   await Promise.all([
-    page.waitForURL("**/dashboard"),
+    page.waitForURL("**/quests"),
     page.getByRole("button", { name: "Create Account" }).click(),
   ]);
 }
 
-async function publishAndGetPin(page: Page): Promise<string> {
+async function publishAndGetPin(page: Page, childName = "Léa"): Promise<string> {
   const publishResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
+  if ((await page.getByLabel(childName).count()) === 0) {
+    await page.getByLabel("Ajouter un enfant").fill(childName);
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  }
+  await page.getByLabel(childName).check();
+  await page.getByRole("button", { name: "Publier la quête" }).click();
   const resp = await publishResp;
-  const pin = (await resp.json()).share_pin as string;
+  const links = (await resp.json()).share_links as { pin: string }[];
+  const pin = links[0].pin;
   expect(pin).toBeTruthy();
   return pin;
 }
@@ -37,8 +44,6 @@ test("quest versioning: draft, publish, new draft version, republish and retire 
   const email = `version+${runId}@example.com`;
 
   await register(page, email);
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   // ---------------------------------------------------------------------
   // 1. Create a quest and open the builder (auto-creates draft v1)

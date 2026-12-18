@@ -50,13 +50,17 @@ test("parent sees per-child detailed notes in the report", async ({ page }) => {
     await patchResp;
   }
 
-  // Publish and grab the PIN
+  // Publish for a named child and grab the per-child PIN
   const publishResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
+  await page.getByLabel("Ajouter un enfant").fill("Léa");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByLabel("Léa").check();
+  await page.getByRole("button", { name: "Publier la quête" }).click();
   const resp = await publishResp;
-  const sharePin = (await resp.json()).share_pin as string;
+  const sharePin = (await resp.json()).share_links[0].pin as string;
   expect(sharePin).toBeTruthy();
   await page.getByRole("button", { name: "Fermer" }).click();
 
@@ -78,7 +82,7 @@ test("parent sees per-child detailed notes in the report", async ({ page }) => {
   await page.waitForURL(`**/quests/${questId}/report`);
 
   await expect(page.getByRole("heading", { name: "Notes par enfant" })).toBeVisible();
-  await expect(page.getByText("Anonyme")).toBeVisible();
+  await expect(page.getByText("Léa")).toBeVisible();
 
   await page.getByRole("button", { name: "Notes détaillées" }).click();
 

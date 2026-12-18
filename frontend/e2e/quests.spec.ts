@@ -8,18 +8,23 @@ async function register(page: Page, email: string) {
   await page.locator("#reg-email").fill(email);
   await page.locator("#reg-password").fill("password123");
   await Promise.all([
-    page.waitForURL("**/dashboard"),
+    page.waitForURL("**/quests"),
     page.getByRole("button", { name: "Create Account" }).click(),
   ]);
 }
 
-async function publishAndGetPin(page: Page): Promise<string> {
+async function publishAndGetPin(page: Page, childName = "Léa"): Promise<string> {
   const publishResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
+  await page.getByLabel("Ajouter un enfant").fill(childName);
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByLabel(childName).check();
+  await page.getByRole("button", { name: "Publier la quête" }).click();
   const resp = await publishResp;
-  const pin = (await resp.json()).share_pin as string;
+  const links = (await resp.json()).share_links as { pin: string }[];
+  const pin = links[0].pin;
   expect(pin).toBeTruthy();
   await page.getByRole("button", { name: "Fermer" }).click();
   return pin;
@@ -30,9 +35,6 @@ test("parent creates a quest and sees it listed", async ({ page }) => {
   const email = `parent+${runId}@example.com`;
 
   await register(page, email);
-
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await expect(page.getByText("Mes Quêtes d'Apprentissage")).toBeVisible();
   await expect(page.getByText("Aucune quête pour le moment.")).toBeVisible();
@@ -60,9 +62,6 @@ test("parent builds a quest with math and handwriting challenges", async ({ page
   const email = `builder+${runId}@example.com`;
 
   await register(page, email);
-
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Aventure de lecture");
   await page.locator("#quest-grade").selectOption("CP");
@@ -141,9 +140,6 @@ test("child plays a quest by PIN and earns points", async ({ page }) => {
   const email = `play+${runId}@example.com`;
 
   await register(page, email);
-
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Aventure à jouer");
   await page.locator("#quest-grade").selectOption("CP");
@@ -227,8 +223,6 @@ test("child draws on the handwriting pad and gets recognition", async ({ page })
   const email = `write+${runId}@example.com`;
 
   await register(page, email);
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Ardoise magique");
   const createResp = page.waitForResponse(
@@ -309,8 +303,6 @@ test("parent publishes a quest and shares a PIN link", async ({ page }) => {
   const email = `publish+${runId}@example.com`;
 
   await register(page, email);
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Quête à publier");
   const createResp = page.waitForResponse(
@@ -342,14 +334,19 @@ test("parent publishes a quest and shares a PIN link", async ({ page }) => {
     await patchResp;
   }
 
-  // Publish
+  // Publish: select a child to mint a per-child link
   const publishResp = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
+  await page.getByLabel("Ajouter un enfant").fill("Léa");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByLabel("Léa").check();
+  await page.getByRole("button", { name: "Publier la quête" }).click();
   await publishResp;
 
   await expect(page.getByText("Quête publiée ! 🎉")).toBeVisible();
+  await expect(page.getByText("Léa")).toBeVisible();
   const pinText = page.locator("text=/^\\d{6}$/");
   await expect(pinText).toBeVisible();
 
@@ -363,8 +360,6 @@ test("parent views the mastery report after a child plays", async ({ page }) => 
   const email = `report+${runId}@example.com`;
 
   await register(page, email);
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Quête à rapporter");
   const createRespPromise = page.waitForResponse(
@@ -426,8 +421,6 @@ test("mascot celebrates with a star burst and mute persists", async ({ page }) =
   const email = `polish+${runId}@example.com`;
 
   await register(page, email);
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Fête des étoiles");
   const createResp = page.waitForResponse(
@@ -490,9 +483,6 @@ test("parent generates quest challenges with the magic builder", async ({ page }
   const email = `magic+${runId}@example.com`;
 
   await register(page, email);
-
-  await page.getByRole("link", { name: /Quêtes/ }).click();
-  await page.waitForURL("**/quests");
 
   await page.locator("#quest-title").fill("Génération magique");
   await page.locator("#quest-grade").selectOption("CE2");
