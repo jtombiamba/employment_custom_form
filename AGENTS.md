@@ -44,11 +44,12 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
 - Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
 - TTS has a Gemini provider that uses the **native** REST API
   (`x-goog-api-key`, `POST /v1beta/interactions`) — not the OpenAI compatibility
-  layer. It defaults to `gemini-3.1-flash-tts-preview` (voice `Aoede`), which
-  returns headerless 16-bit PCM that the provider wraps into WAV. That model is
-  a legacy preview shutting down 2027-01-30; migrate to `gemini-3.8-flash-tts`
-  or `gemini-3.8-flash-lite-tts` before then. The Qwen `qwen3-tts-flash` route
-  remains available, and the frontend falls back to browser `speechSynthesis`.
+  layer. It defaults to `gemini-3.8-flash-lite-tts` with the French Extended
+  Voice Library voice `fr-fr-tutor-2`; the model returns complete WAV audio.
+  Rate/tone is steered via `GEMINI_TTS_STYLE` (`speech_metadata.style`), since
+  Gemini TTS has no numeric rate or language parameter (language is
+  auto-detected from the text). The Qwen `qwen3-tts-flash` route remains
+  available, and the frontend falls back to browser `speechSynthesis`.
 - TTS uses `qwen3-tts-flash` on the international endpoint with a valid voice
   (e.g. `Cherry`, all standard voices support French). The DashScope intl
   gateway intermittently returns a misleading `400 "Invalid voice"` under

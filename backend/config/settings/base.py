@@ -299,11 +299,15 @@ GEMINI_OPENAI_BASE_URL = os.getenv(
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
 GEMINI_VL_MODEL = os.getenv("GEMINI_VL_MODEL", "gemini-2.5-flash-lite")
 # Gemini TTS goes through the native REST API (``x-goog-api-key``), not the
-# OpenAI compatibility layer. ``gemini-3.1-flash-tts-preview`` is a legacy
-# preview model that shuts down on 2027-01-30; migrate to
-# ``gemini-3.8-flash-tts`` or ``gemini-3.8-flash-lite-tts`` before then.
-GEMINI_TTS_MODEL = os.getenv("GEMINI_TTS_MODEL", "gemini-3.1-flash-tts-preview")
-GEMINI_TTS_VOICE = os.getenv("GEMINI_TTS_VOICE", "Aoede")
+# OpenAI compatibility layer. ``gemini-3.8-flash-lite-tts`` returns complete
+# WAV audio and supports the Extended Voice Library (e.g. ``fr-fr-*`` voices)
+# plus ``speech_metadata.style`` for pacing/tone control. Rate is not a
+# numeric parameter; it is steered via ``GEMINI_TTS_STYLE``.
+GEMINI_TTS_MODEL = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-lite-tts")
+GEMINI_TTS_VOICE = os.getenv("GEMINI_TTS_VOICE", "fr-fr-tutor-2")
+GEMINI_TTS_STYLE = os.getenv("GEMINI_TTS_STYLE", "")
+GEMINI_TTS_LANGUAGE = os.getenv("GEMINI_TTS_LANGUAGE", "French")
+GEMINI_TTS_RATE = float(os.getenv("GEMINI_TTS_RATE", "0.85"))
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")

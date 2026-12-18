@@ -328,10 +328,64 @@ class FakeGeminiTTSClient:
 @override_settings(
     AI_MOCK=False,
     GEMINI_API_KEY="test-key",
-    GEMINI_TTS_MODEL="gemini-3.1-flash-tts-preview",
-    GEMINI_TTS_VOICE="Aoede",
+    GEMINI_TTS_MODEL="gemini-3.8-flash-lite-tts",
+    GEMINI_TTS_VOICE="fr-fr-tutor-2",
+    GEMINI_TTS_STYLE="speaking slowly, warmly and clearly",
 )
 def test_gemini_tts_request_shape():
+    wav = b"RIFF" + b"\x00" * 16
+    body = {
+        "steps": [
+            {
+                "type": "model_output",
+                "content": [
+                    {
+                        "type": "audio",
+                        "data": base64.b64encode(wav).decode(),
+                        "sample_rate": 24000,
+                        "channels": 1,
+                    }
+                ],
+            }
+        ]
+    }
+    client = FakeGeminiTTSClient(json_body=body)
+    result = GeminiTTSProvider(client=client).synthesize("Bonjour")
+    assert result == wav
+
+    call = client.post_calls[0]
+    assert (
+        call["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    )
+    assert call["headers"]["x-goog-api-key"] == "test-key"
+    assert call["json"]["model"] == "gemini-3.8-flash-lite-tts"
+    assert call["json"]["response_format"] == {"type": "audio"}
+    assert call["json"]["generation_config"]["speech_config"] == [
+        {"voice": "fr-fr-tutor-2"}
+    ]
+    content = call["json"]["input"][0]["content"][0]
+    assert content["text"] == "Bonjour"
+    assert content["annotations"] == [
+        {"type": "speech_metadata", "style": "speaking slowly, warmly and clearly"}
+    ]
+
+
+@override_settings(
+    AI_MOCK=False,
+    GEMINI_TTS_MODEL="gemini-3.8-flash-lite-tts",
+    GEMINI_TTS_VOICE="fr-fr-tutor-2",
+    GEMINI_TTS_STYLE="",
+)
+def test_gemini_tts_omits_style_when_unset():
+    from apps.quests.services.providers.gemini import _build_gemini_tts_payload
+
+    payload = _build_gemini_tts_payload("Bonjour")
+    content = payload["input"][0]["content"][0]
+    assert content["text"] == "Bonjour"
+    assert "annotations" not in content
+
+
+def test_gemini_tts_wraps_pcm_when_not_wav():
     pcm = b"\x00\x00\x01\x00"
     body = {
         "steps": [
@@ -351,16 +405,6 @@ def test_gemini_tts_request_shape():
     client = FakeGeminiTTSClient(json_body=body)
     result = GeminiTTSProvider(client=client).synthesize("Bonjour")
     assert result.startswith(b"RIFF")
-
-    call = client.post_calls[0]
-    assert (
-        call["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
-    )
-    assert call["headers"]["x-goog-api-key"] == "test-key"
-    assert call["json"]["model"] == "gemini-3.1-flash-tts-preview"
-    assert call["json"]["response_format"] == {"type": "audio"}
-    assert call["json"]["generation_config"]["speech_config"] == [{"voice": "Aoede"}]
-    assert call["json"]["input"][0]["content"][0]["text"] == "Bonjour"
 
 
 def test_gemini_pcm_to_wav_wraps_header():

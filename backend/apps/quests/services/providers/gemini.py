@@ -208,12 +208,18 @@ def _get_tts_client() -> httpx.Client:
 
 def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
     """Build the ``interactions`` request body for single-speaker TTS."""
+    content: dict[str, Any] = {"type": "text", "text": text}
+    style = settings.GEMINI_TTS_STYLE
+    if style:
+        content["annotations"] = [
+            {"type": "speech_metadata", "style": style},
+        ]
     return {
         "model": settings.GEMINI_TTS_MODEL,
         "input": [
             {
                 "type": "user_input",
-                "content": [{"type": "text", "text": text}],
+                "content": [content],
             }
         ],
         "response_format": {"type": "audio"},
@@ -224,11 +230,11 @@ def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
 
 
 def _extract_gemini_audio(data: dict[str, Any]) -> tuple[bytes, int, int]:
-    """Return ``(pcm_bytes, sample_rate, channels)`` from a TTS response.
+    """Return ``(audio_bytes, sample_rate, channels)`` from a TTS response.
 
-    The legacy ``gemini-3.1-flash-tts-preview`` model only returns headerless
-    16-bit linear PCM (``audio/l16``), so callers must wrap it in a WAV
-    container before downstream transcoding.
+    ``gemini-3.8-*`` models return complete WAV (RIFF header); older preview
+    models return headerless 16-bit linear PCM, which the caller wraps into
+    WAV before transcoding.
     """
     for step in data.get("steps", []):
         if step.get("type") != "model_output":
@@ -299,8 +305,9 @@ class GeminiTTSProvider:
             )
             raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
 
-        pcm, sample_rate, channels = _extract_gemini_audio(data)
-        audio = _pcm_to_wav(pcm, sample_rate, channels)
+        audio, sample_rate, channels = _extract_gemini_audio(data)
+        if not audio.startswith(b"RIFF"):
+            audio = _pcm_to_wav(audio, sample_rate, channels)
         duration_ms = (time.monotonic() - start) * 1000
         logger.info(
             "AI tts call model=%s provider=gemini duration_ms=%.0f audio_bytes=%s",
