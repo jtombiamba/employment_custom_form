@@ -42,8 +42,13 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
 - Selection via `AI_TEXT_PROVIDER`, `AI_VISION_PROVIDER`, `AI_TTS_PROVIDER`,
   falling back to legacy `AI_PROVIDER`; `AI_MOCK=True` forces `mock`.
 - Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
-- TTS has no Gemini provider — use `qwen` (CosyVoice) or rely on the frontend
-  `speechSynthesis` fallback.
+- TTS has a Gemini provider that uses the **native** REST API
+  (`x-goog-api-key`, `POST /v1beta/interactions`) — not the OpenAI compatibility
+  layer. It defaults to `gemini-3.1-flash-tts-preview` (voice `Aoede`), which
+  returns headerless 16-bit PCM that the provider wraps into WAV. That model is
+  a legacy preview shutting down 2027-01-30; migrate to `gemini-3.8-flash-tts`
+  or `gemini-3.8-flash-lite-tts` before then. The Qwen `qwen3-tts-flash` route
+  remains available, and the frontend falls back to browser `speechSynthesis`.
 - TTS uses `qwen3-tts-flash` on the international endpoint with a valid voice
   (e.g. `Cherry`, all standard voices support French). The DashScope intl
   gateway intermittently returns a misleading `400 "Invalid voice"` under

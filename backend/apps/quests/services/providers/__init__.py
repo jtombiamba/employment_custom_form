@@ -12,6 +12,7 @@ from django.conf import settings
 
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
+    GeminiTTSProvider,
     GeminiVisionProvider,
 )
 from apps.quests.services.providers.mock import (
@@ -36,6 +37,7 @@ _REGISTRY = {
     ("vision", "gemini"): GeminiVisionProvider,
     ("tts", "mock"): MockTTSProvider,
     ("tts", "qwen"): QwenTTSProvider,
+    ("tts", "gemini"): GeminiTTSProvider,
 }
 
 

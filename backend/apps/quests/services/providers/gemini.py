@@ -1,12 +1,20 @@
-"""Google Gemini providers via the OpenAI SDK compatibility layer."""
+"""Google Gemini providers.
+
+Text and vision go through the OpenAI SDK compatibility layer; TTS uses the
+native REST API (``x-goog-api-key``) since Gemini TTS is not exposed via the
+OpenAI-compatible endpoint.
+"""
 
 import base64
+import io
 import json
 import logging
 import re
 import time
+import wave
 from typing import Any
 
+import httpx
 import openai
 from django.conf import settings
 
@@ -14,6 +22,7 @@ from apps.quests.services.providers._clients import gemini_client, gemini_vision
 from apps.quests.services.providers.base import (
     HandwritingRecognitionError,
     QuestGenerationError,
+    TTSSynthesisError,
 )
 from apps.quests.types import ChallengeDict, RecognitionResult
 
@@ -182,3 +191,121 @@ class GeminiVisionProvider:
             "transcribed_text": transcribed,
             "confidence": 1.0,
         }
+
+
+_GEMINI_TTS_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
+
+_gemini_tts_client: httpx.Client | None = None
+
+
+def _get_tts_client() -> httpx.Client:
+    """Return a cached :class:`httpx.Client` for Gemini TTS requests."""
+    global _gemini_tts_client
+    if _gemini_tts_client is None:
+        _gemini_tts_client = httpx.Client(timeout=_GEMINI_TTS_TIMEOUT)
+    return _gemini_tts_client
+
+
+def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
+    """Build the ``interactions`` request body for single-speaker TTS."""
+    return {
+        "model": settings.GEMINI_TTS_MODEL,
+        "input": [
+            {
+                "type": "user_input",
+                "content": [{"type": "text", "text": text}],
+            }
+        ],
+        "response_format": {"type": "audio"},
+        "generation_config": {
+            "speech_config": [{"voice": settings.GEMINI_TTS_VOICE}],
+        },
+    }
+
+
+def _extract_gemini_audio(data: dict[str, Any]) -> tuple[bytes, int, int]:
+    """Return ``(pcm_bytes, sample_rate, channels)`` from a TTS response.
+
+    The legacy ``gemini-3.1-flash-tts-preview`` model only returns headerless
+    16-bit linear PCM (``audio/l16``), so callers must wrap it in a WAV
+    container before downstream transcoding.
+    """
+    for step in data.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for part in step.get("content", []):
+            if part.get("type") != "audio":
+                continue
+            encoded = part.get("data")
+            if not encoded:
+                continue
+            return (
+                base64.b64decode(encoded),
+                int(part.get("sample_rate", 24000)),
+                int(part.get("channels", 1)),
+            )
+    raise TTSSynthesisError("Gemini TTS : aucune donnée audio dans la réponse")
+
+
+def _pcm_to_wav(pcm: bytes, sample_rate: int, channels: int) -> bytes:
+    """Wrap headerless 16-bit linear PCM into a WAV container."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(channels)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(pcm)
+    return buf.getvalue()
+
+
+class GeminiTTSProvider:
+    def __init__(self, client: Any = None) -> None:
+        self._client = client or _get_tts_client()
+
+    def synthesize(self, text: str) -> bytes:
+        start = time.monotonic()
+        try:
+            response = self._client.post(
+                f"{settings.GEMINI_BASE_URL}/interactions",
+                headers={
+                    "x-goog-api-key": settings.GEMINI_API_KEY,
+                    "Content-Type": "application/json",
+                },
+                json=_build_gemini_tts_payload(text),
+            )
+            response.raise_for_status()
+            data = response.json()
+        except httpx.HTTPStatusError as exc:
+            status_code = exc.response.status_code
+            logger.error(
+                "AI API HTTP error provider=gemini capability=tts status_code=%s message=%s",
+                status_code,
+                exc,
+            )
+            raise TTSSynthesisError(
+                f"Gemini TTS error: {exc}", status_code=status_code
+            ) from exc
+        except httpx.HTTPError as exc:
+            logger.error(
+                "AI API HTTP error provider=gemini capability=tts type=%s message=%s",
+                type(exc).__name__,
+                exc,
+            )
+            raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+        except Exception as exc:
+            logger.exception(
+                "AI tts unexpected error provider=gemini type=%s",
+                type(exc).__name__,
+            )
+            raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+
+        pcm, sample_rate, channels = _extract_gemini_audio(data)
+        audio = _pcm_to_wav(pcm, sample_rate, channels)
+        duration_ms = (time.monotonic() - start) * 1000
+        logger.info(
+            "AI tts call model=%s provider=gemini duration_ms=%.0f audio_bytes=%s",
+            settings.GEMINI_TTS_MODEL,
+            duration_ms,
+            len(audio),
+        )
+        return audio

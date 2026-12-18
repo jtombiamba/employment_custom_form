@@ -1,5 +1,9 @@
+import base64
+import io
 import json
+import wave
 
+import httpx
 import openai
 import pytest
 from django.test import override_settings
@@ -12,6 +16,7 @@ from apps.quests.services.providers._clients import (
 from apps.quests.services.providers.base import QuestGenerationError, TTSSynthesisError
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
+    GeminiTTSProvider,
     GeminiVisionProvider,
     _parse_challenges,
 )
@@ -50,6 +55,11 @@ def test_per_capability_falls_back_to_legacy_provider():
 def test_tts_stays_qwen_when_text_uses_gemini():
     assert provider_name("text") == "gemini"
     assert provider_name("tts") == "qwen"
+
+
+@override_settings(AI_MOCK=False, AI_TTS_PROVIDER="gemini")
+def test_registry_routes_gemini_tts():
+    assert isinstance(get_provider("tts"), GeminiTTSProvider)
 
 
 class FakeMessage:
@@ -286,3 +296,99 @@ def test_vision_clients_use_bounded_timeout():
         timeout = client.timeout
         assert timeout.connect == 5.0
         assert timeout.read == 15.0
+
+
+class FakeHttpxResponse:
+    def __init__(self, json_body=None, status_code=200):
+        self._json = json_body
+        self.status_code = status_code
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            request = httpx.Request("POST", "https://example.com")
+            raise httpx.HTTPStatusError(
+                f"HTTP {self.status_code}", request=request, response=self
+            )
+
+    def json(self):
+        return self._json
+
+
+class FakeGeminiTTSClient:
+    def __init__(self, json_body=None, status_code=200):
+        self._json = json_body
+        self.status_code = status_code
+        self.post_calls = []
+
+    def post(self, url, headers=None, json=None):
+        self.post_calls.append({"url": url, "headers": headers, "json": json})
+        return FakeHttpxResponse(json_body=self._json, status_code=self.status_code)
+
+
+@override_settings(
+    AI_MOCK=False,
+    GEMINI_API_KEY="test-key",
+    GEMINI_TTS_MODEL="gemini-3.1-flash-tts-preview",
+    GEMINI_TTS_VOICE="Aoede",
+)
+def test_gemini_tts_request_shape():
+    pcm = b"\x00\x00\x01\x00"
+    body = {
+        "steps": [
+            {
+                "type": "model_output",
+                "content": [
+                    {
+                        "type": "audio",
+                        "data": base64.b64encode(pcm).decode(),
+                        "sample_rate": 24000,
+                        "channels": 1,
+                    }
+                ],
+            }
+        ]
+    }
+    client = FakeGeminiTTSClient(json_body=body)
+    result = GeminiTTSProvider(client=client).synthesize("Bonjour")
+    assert result.startswith(b"RIFF")
+
+    call = client.post_calls[0]
+    assert (
+        call["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    )
+    assert call["headers"]["x-goog-api-key"] == "test-key"
+    assert call["json"]["model"] == "gemini-3.1-flash-tts-preview"
+    assert call["json"]["response_format"] == {"type": "audio"}
+    assert call["json"]["generation_config"]["speech_config"] == [{"voice": "Aoede"}]
+    assert call["json"]["input"][0]["content"][0]["text"] == "Bonjour"
+
+
+def test_gemini_pcm_to_wav_wraps_header():
+    from apps.quests.services.providers.gemini import _pcm_to_wav
+
+    pcm = b"\x00\x00" * 4
+    wav_bytes = _pcm_to_wav(pcm, 24000, 1)
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+        assert wf.getnchannels() == 1
+        assert wf.getframerate() == 24000
+        assert wf.getsampwidth() == 2
+        assert wf.getnframes() == 4
+
+
+@override_settings(AI_MOCK=False)
+def test_gemini_tts_missing_audio():
+    client = FakeGeminiTTSClient(
+        json_body={"steps": [{"type": "model_output", "content": []}]}
+    )
+    provider = GeminiTTSProvider(client=client)
+    with pytest.raises(TTSSynthesisError):
+        provider.synthesize("Bonjour")
+
+
+@override_settings(AI_MOCK=False)
+def test_gemini_tts_wraps_http_error():
+    client = FakeGeminiTTSClient(status_code=404)
+    provider = GeminiTTSProvider(client=client)
+    with pytest.raises(TTSSynthesisError) as exc_info:
+        provider.synthesize("Bonjour")
+    assert exc_info.value.status_code == 404
