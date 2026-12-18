@@ -7,6 +7,7 @@ import type {
   QuestCreatePayload,
   QuestReport,
   QuestVersion,
+  ShareLink,
 } from "../types/quests";
 
 export interface QuestUpdatePayload {
@@ -73,9 +74,18 @@ export async function getVersion(questId: string, versionId: string): Promise<Qu
   return data;
 }
 
-export async function publishVersion(questId: string, versionId: string): Promise<QuestVersion> {
-  const { data } = await api.post<QuestVersion>(
+export interface PublishResult extends QuestVersion {
+  share_links: ShareLink[];
+}
+
+export async function publishVersion(
+  questId: string,
+  versionId: string,
+  childIds: string[],
+): Promise<PublishResult> {
+  const { data } = await api.post<PublishResult>(
     `/quests/${questId}/versions/${versionId}/publish/`,
+    { child_ids: childIds },
   );
   return data;
 }

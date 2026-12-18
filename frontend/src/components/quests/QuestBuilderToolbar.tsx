@@ -10,7 +10,6 @@ interface QuestBuilderToolbarProps {
   isEditable: boolean;
   hasChallenges: boolean;
   isPublished: boolean;
-  livePin: string | null;
   questId: string;
   onBack: () => void;
   onPublish: () => void;
@@ -25,7 +24,6 @@ export function QuestBuilderToolbar({
   isEditable,
   hasChallenges,
   isPublished,
-  livePin,
   questId,
   onBack,
   onPublish,
@@ -83,14 +81,6 @@ export function QuestBuilderToolbar({
           >
             📊 Rapport
           </Link>
-          {livePin && (
-            <Link
-              to={`/play/${livePin}`}
-              className="rounded-full bg-[#8ECAE6] px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-[#7bb8d4]"
-            >
-              🎮 Jouer
-            </Link>
-          )}
           <Link
             to="/quests"
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"

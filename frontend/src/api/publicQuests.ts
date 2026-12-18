@@ -6,13 +6,10 @@ export async function getPublicQuest(pin: string): Promise<PublicQuest> {
   return data;
 }
 
-export async function startPlaythrough(
-  pin: string,
-  childName?: string,
-): Promise<{ playthrough_id: string }> {
+export async function startPlaythrough(pin: string): Promise<{ playthrough_id: string }> {
   const { data } = await api.post<{ playthrough_id: string }>(
     `/public/quests/${pin}/playthroughs/`,
-    { child_name: childName ?? "" },
+    {},
   );
   return data;
 }

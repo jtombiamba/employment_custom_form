@@ -152,6 +152,14 @@ export function QuestPlayer() {
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {/* Left: mascot & celebration zone */}
           <div className="relative flex flex-col items-center justify-center rounded-3xl p-6">
+            {quest.child_name && (
+              <p
+                data-testid="player-greeting"
+                className="mb-3 text-xl font-bold text-white drop-shadow"
+              >
+                Bonjour, {quest.child_name} !
+              </p>
+            )}
             <div className="h-48 w-48 md:h-64 md:w-64">
               <Mascot mood={mascotMood} />
             </div>

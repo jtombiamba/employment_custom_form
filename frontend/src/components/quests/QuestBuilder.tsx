@@ -18,7 +18,7 @@ import type {
   Challenge,
   ChallengeInputType,
   ChallengePayload,
-  QuestVersion,
+  ShareLink,
 } from "../../types/quests";
 import { defaultChallengePayload, useQuestBuilderStore } from "../../stores/useQuestBuilderStore";
 import { useToast } from "../shared/useToast";
@@ -26,6 +26,7 @@ import { extractApiError } from "../../utils/errors";
 import { ChallengeCreationPanel } from "./ChallengeCreationPanel";
 import { ChallengeEditor } from "./ChallengeEditor";
 import { ChallengeList } from "./ChallengeList";
+import { PublishModal } from "./PublishModal";
 import { QuestBuilderToolbar } from "./QuestBuilderToolbar";
 import { ShareModal } from "./ShareModal";
 
@@ -56,12 +57,11 @@ export function QuestBuilder() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
-  const [versions, setVersions] = useState<QuestVersion[]>([]);
-  const [sharePin, setSharePin] = useState<string | null>(null);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [shareLinks, setShareLinks] = useState<ShareLink[]>([]);
 
   const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
   const isEditable = currentVersion?.status === "draft";
-  const liveVersion = versions.find((v) => v.status === "published") ?? null;
 
   const loadData = useCallback(async () => {
     if (!questId) return;
@@ -71,7 +71,6 @@ export function QuestBuilder() {
       setQuest(questData);
 
       const versionsData = await listVersions(questId);
-      setVersions(versionsData);
 
       const active =
         versionsData.find((v) => v.status === "draft") ??
@@ -170,15 +169,15 @@ export function QuestBuilder() {
     }
   };
 
-  const handlePublish = async () => {
+  const handlePublishConfirm = async (childIds: string[]) => {
     if (!questId || !currentVersion) return;
+    setShowPublishModal(false);
     setIsSaving(true);
     try {
-      const published = await publishVersion(questId, currentVersion.id);
+      const published = await publishVersion(questId, currentVersion.id, childIds);
       setVersion(published);
-      setSharePin(published.share_pin);
+      setShareLinks(published.share_links);
       setQuest(await getQuest(questId));
-      setVersions(await listVersions(questId));
       setShowShareModal(true);
     } catch (err) {
       showError(extractApiError(err).message);
@@ -194,7 +193,6 @@ export function QuestBuilder() {
       const newVersion = await createVersion(questId);
       setVersion(newVersion);
       setChallenges(newVersion.challenges);
-      setVersions(await listVersions(questId));
       selectChallenge(null);
       success("Nouvelle version créée");
     } catch (err) {
@@ -246,10 +244,9 @@ export function QuestBuilder() {
         isEditable={isEditable}
         hasChallenges={challenges.length > 0}
         isPublished={currentVersion.status === "published"}
-        livePin={liveVersion?.share_pin ?? null}
         questId={quest.id}
         onBack={() => navigate("/quests")}
-        onPublish={handlePublish}
+        onPublish={() => setShowPublishModal(true)}
         onCreateVersion={handleCreateVersion}
       />
 
@@ -285,10 +282,15 @@ export function QuestBuilder() {
         )}
       </div>
 
+      <PublishModal
+        isOpen={showPublishModal}
+        onClose={() => setShowPublishModal(false)}
+        onConfirm={handlePublishConfirm}
+      />
+
       <ShareModal
         isOpen={showShareModal}
-        pin={sharePin}
-        shareUrl={`${window.location.origin}/play/${sharePin}`}
+        shareLinks={shareLinks}
         onClose={() => setShowShareModal(false)}
       />
     </div>

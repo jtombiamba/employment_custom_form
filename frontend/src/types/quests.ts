@@ -36,10 +36,21 @@ export interface QuestVersion {
   version_number: number;
   status: QuestVersionStatus;
   published_at: string | null;
-  share_pin: string | null;
   created_at: string;
   updated_at: string;
   challenges: Challenge[];
+}
+
+export interface Child {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface ShareLink {
+  child_id: string;
+  child_name: string;
+  pin: string;
 }
 
 export interface QuestCreatePayload {
@@ -162,6 +173,8 @@ export interface PublicQuest {
   title: string;
   theme: QuestTheme;
   target_grade: QuestGrade;
+  child_id: string;
+  child_name: string;
   settings: QuestSettings;
   challenges: PublicChallenge[];
 }
@@ -217,6 +230,7 @@ export interface QuestReport {
 export interface PlaythroughSummary {
   id: string;
   child_name: string;
+  child_id: string | null;
   status: "in_progress" | "completed";
   score: number;
   completed_at: string | null;

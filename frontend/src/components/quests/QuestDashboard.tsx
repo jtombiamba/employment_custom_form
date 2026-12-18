@@ -8,6 +8,7 @@ import { useTopupStore } from "../../stores/useTopupStore";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { getFeatures } from "../../utils/runtimeConfig";
+import { ChildrenModal } from "./ChildrenModal";
 import { CreditsBadge } from "./CreditsBadge";
 
 export function QuestDashboard() {
@@ -19,6 +20,7 @@ export function QuestDashboard() {
   const openTopup = useTopupStore((s) => s.open);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showChildrenModal, setShowChildrenModal] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -92,6 +94,12 @@ export function QuestDashboard() {
           </div>
           <div className="flex items-center gap-3">
             <CreditsBadge />
+            <button
+              onClick={() => setShowChildrenModal(true)}
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Mes enfants
+            </button>
             {forms && (
               <Link
                 to="/dashboard"
@@ -257,6 +265,8 @@ export function QuestDashboard() {
           </div>
         </div>
       </main>
+
+      <ChildrenModal isOpen={showChildrenModal} onClose={() => setShowChildrenModal(false)} />
     </div>
   );
 }
