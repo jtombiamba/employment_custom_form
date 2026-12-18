@@ -269,6 +269,14 @@ AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD = int(
 AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS = int(
     os.getenv("AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS", "60")
 )
+# TTS synthesis is fired in bursts (narration + hint per challenge) and is
+# cheaper/safer to retry, so its breaker is loosened relative to the others.
+AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD_TTS = int(
+    os.getenv("AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD_TTS", "10")
+)
+AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS_TTS = int(
+    os.getenv("AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS_TTS", "30")
+)
 # Behavior when the breaker is open: "fail" (report error / retry) or "skip".
 AI_CIRCUIT_OPEN_ACTION_TEXT = os.getenv("AI_CIRCUIT_OPEN_ACTION_TEXT", "fail")
 AI_CIRCUIT_OPEN_ACTION_VISION = os.getenv("AI_CIRCUIT_OPEN_ACTION_VISION", "fail")

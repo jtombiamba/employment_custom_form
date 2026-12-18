@@ -294,6 +294,7 @@ class QuestVersionPublishView(APIView):
                 enqueue(
                     "quests.generate_challenge_audio",
                     {"challenge_id": str(challenge.id)},
+                    max_attempts=10,
                 )
 
         transaction.on_commit(lambda: run_due_jobs.delay())

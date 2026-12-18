@@ -10,7 +10,11 @@ from apps.quests.services.providers.base import (
     TTSSynthesisError,
     TTSUnavailable,
 )
-from apps.quests.services.providers.breaker import CircuitBreaker, get_breaker
+from apps.quests.services.providers.breaker import (
+    CircuitBreaker,
+    get_breaker,
+    reset_breakers,
+)
 
 
 class _Err(Exception):
@@ -69,6 +73,24 @@ def test_breaker_half_open_allows_probe():
 @override_settings(AI_CIRCUIT_BREAKER_ENABLED=False)
 def test_get_breaker_disabled_returns_none():
     assert get_breaker("text", "qwen") is None
+
+
+@override_settings(
+    AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD_TTS=10,
+    AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS_TTS=30,
+)
+def test_get_breaker_uses_tts_specific_threshold():
+    reset_breakers()
+    breaker = get_breaker("tts", "gemini")
+    assert breaker.failure_threshold == 10
+    assert breaker.cooldown_seconds == 30
+
+
+def test_get_breaker_uses_global_threshold_for_other_capabilities():
+    reset_breakers()
+    breaker = get_breaker("text", "qwen")
+    assert breaker.failure_threshold == 5
+    assert breaker.cooldown_seconds == 60
 
 
 def _opened_breaker(key="x"):

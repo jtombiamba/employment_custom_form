@@ -79,10 +79,16 @@ def get_breaker(capability: str, provider: str) -> CircuitBreaker | None:
     key = (capability, provider)
     breaker = _BREAKERS.get(key)
     if breaker is None:
+        if capability == "tts":
+            failure_threshold = settings.AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD_TTS
+            cooldown_seconds = settings.AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS_TTS
+        else:
+            failure_threshold = settings.AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD
+            cooldown_seconds = settings.AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS
         breaker = CircuitBreaker(
             key=f"{capability}/{provider}",
-            failure_threshold=settings.AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD,
-            cooldown_seconds=settings.AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS,
+            failure_threshold=failure_threshold,
+            cooldown_seconds=cooldown_seconds,
         )
         _BREAKERS[key] = breaker
     return breaker

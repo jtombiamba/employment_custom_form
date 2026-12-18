@@ -55,6 +55,7 @@ class TestPublishQuest:
         assert {job.payload["challenge_id"] for job in jobs} == {
             str(c) for c in challenge_ids
         }
+        assert all(job.max_attempts == 10 for job in jobs)
 
     def test_audio_job_skips_without_tts(self, auth_client, draft_version):
         resp = auth_client.post(publish_url(draft_version))
