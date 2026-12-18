@@ -5,6 +5,7 @@ interface RuntimeConfig {
   MEDIA_CDN_URL?: string;
   NARRATION_TIMEOUT_MS?: number;
   FEATURES?: "all" | "forms" | "quests";
+  APP_VERSION?: string;
 }
 
 interface Window {

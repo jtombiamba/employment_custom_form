@@ -55,6 +55,10 @@ export function getHomePath(): string {
   return deriveHomePath(getFeatures());
 }
 
+export function getAppVersion(): string {
+  return runtimeConfig.APP_VERSION || "";
+}
+
 export function getApiBaseUrl(): string {
   return runtimeConfig.API_BASE_URL;
 }

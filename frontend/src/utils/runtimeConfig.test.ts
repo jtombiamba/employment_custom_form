@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   deriveAppName,
   deriveFeatures,
@@ -54,5 +54,27 @@ describe("deriveHomePath", () => {
   it("lands forms-only and 'all' on /dashboard", () => {
     expect(deriveHomePath({ forms: true, quests: false })).toBe("/dashboard");
     expect(deriveHomePath({ forms: true, quests: true })).toBe("/dashboard");
+  });
+});
+
+describe("getAppVersion", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("reads the version from the runtime-injected config", async () => {
+    vi.stubGlobal("window", {
+      __RUNTIME_CONFIG__: { API_BASE_URL: "/api", APP_VERSION: "v1.2.3" },
+    });
+    const { getAppVersion } = await import("./runtimeConfig");
+    expect(getAppVersion()).toBe("v1.2.3");
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to an empty string when no version is injected", async () => {
+    vi.stubGlobal("window", undefined);
+    const { getAppVersion } = await import("./runtimeConfig");
+    expect(getAppVersion()).toBe("");
+    vi.unstubAllGlobals();
   });
 });
