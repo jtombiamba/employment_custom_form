@@ -114,7 +114,7 @@ test("quest versioning: draft, publish, new draft version, republish and retire 
   {
     const card = page.getByRole("listitem").filter({ hasText: "Combien font 1 + 1 ?" });
     await expect(card).toBeVisible();
-    await card.getByRole("button").first().click();
+    await card.getByRole("button", { name: /Combien font 1 \+ 1 \?/ }).click();
     await page.locator("#ch-display").fill("Combien font 2 + 2 ?");
     await page.locator("#ch-answer").fill("4");
     const patchResp = page.waitForResponse(

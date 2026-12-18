@@ -33,10 +33,11 @@ test("parent shares one link per child and each link identifies its child", asyn
 
   // 2. Create a quest with a single challenge
   await page.locator("#quest-title").fill("Quête par enfant");
-  const createResp = page.waitForResponse(
+  const createRespPromise = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
   );
   await page.getByRole("button", { name: "Créer la quête" }).click();
+  const createResp = await createRespPromise;
   const created = (await createResp.json()) as { id: string };
 
   await page
@@ -62,13 +63,14 @@ test("parent shares one link per child and each link identifies its child", asyn
   }
 
   // 3. Publish for both children -> two distinct share links
-  const publishResp = page.waitForResponse(
+  const publishRespPromise = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/publish/"),
   );
   await page.getByRole("button", { name: "Publier" }).click();
   await page.getByLabel("Léa").check();
   await page.getByLabel("Tom").check();
   await page.getByRole("button", { name: "Publier la quête" }).click();
+  const publishResp = await publishRespPromise;
   const publishData = (await publishResp.json()) as {
     share_links: { child_name: string; pin: string }[];
   };
