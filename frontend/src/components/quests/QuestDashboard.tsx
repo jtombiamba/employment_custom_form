@@ -10,6 +10,7 @@ import { extractApiError } from "../../utils/errors";
 import { getFeatures } from "../../utils/runtimeConfig";
 import { ChildrenModal } from "./ChildrenModal";
 import { CreditsBadge } from "./CreditsBadge";
+import { Footer } from "../shared/Footer";
 
 export function QuestDashboard() {
   const { success, error: showError } = useToast();
@@ -267,6 +268,7 @@ export function QuestDashboard() {
       </main>
 
       <ChildrenModal isOpen={showChildrenModal} onClose={() => setShowChildrenModal(false)} />
+      <Footer />
     </div>
   );
 }
