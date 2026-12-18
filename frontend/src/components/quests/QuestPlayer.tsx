@@ -195,7 +195,14 @@ export function QuestPlayer() {
               </div>
             </div>
 
-            {challenge.input_type !== "dictee" && (
+            {challenge.input_type === "dictee" ? (
+              <div className="mb-4 rounded-2xl bg-[#FFD166] px-4 py-3 text-center shadow-sm">
+                <p className="text-2xl font-bold text-gray-900">✏️ Dictée</p>
+                <p className="mt-1 text-sm font-semibold text-gray-700">
+                  Écoute, puis écris le mot sur l'ardoise. Appuie sur « 🔊 Rejouer » pour réécouter.
+                </p>
+              </div>
+            ) : (
               <p className="mb-4 text-2xl font-bold leading-snug text-gray-900">
                 {challenge.display_text}
               </p>

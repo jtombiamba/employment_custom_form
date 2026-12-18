@@ -20,6 +20,7 @@ from django.conf import settings
 
 from apps.quests.services.providers._clients import gemini_client, gemini_vision_client
 from apps.quests.services.providers.base import (
+    TEXT_SYSTEM_PROMPT,
     HandwritingRecognitionError,
     QuestGenerationError,
     TTSSynthesisError,
@@ -28,18 +29,6 @@ from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import RecognitionResult
 
 logger = logging.getLogger(__name__)
-
-_TEXT_SYSTEM_PROMPT = (
-    "Tu es un assistant pédagogique qui crée des défis pour des enfants "
-    "de niveau {grade}. Matière : {subject}. "
-    "Réponds UNIQUEMENT avec un objet JSON valide contenant une clé "
-    '"challenges" : une liste de défis. Chaque défi a : subject (math|reading), '
-    "topic, input_type (number_pad|multiple_choice), display_text, spoken_text, "
-    "hint_text, expected_answer, accepted_aliases (liste), recognition_mode "
-    "(numeric_digit|option), points, options (liste d'objets avec order_index, "
-    "label, value, icon). Limite spoken_text et hint_text à 255 caractères "
-    "maximum. Écris tout en français."
-)
 
 _RECOGNITION_PROMPT = (
     "Tu es un outil de reconnaissance d'écriture manuscrite pour enfants. "
@@ -112,7 +101,7 @@ class GeminiTextProvider:
     def generate_challenges(
         self, *, grade: str, subject: str, topic: str, count: int
     ) -> GenerationResult:
-        system_prompt = _TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
+        system_prompt = TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
         user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
         start = time.monotonic()
 

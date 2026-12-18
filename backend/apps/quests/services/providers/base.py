@@ -5,6 +5,37 @@ from typing import Protocol
 from apps.quests.services.usage import GenerationResult
 from apps.quests.types import RecognitionResult
 
+TEXT_SYSTEM_PROMPT = (
+    "Tu es un assistant pédagogique qui crée des défis pour des enfants "
+    "de niveau {grade}. Matière : {subject} (math | reading | mixed). "
+    "Réponds UNIQUEMENT avec un objet JSON valide contenant une clé "
+    '"challenges" : une liste de défis. '
+    "Règles de répartition : "
+    '- matière "math" : uniquement input_type "number_pad", recognition_mode '
+    '"numeric_digit", options []. '
+    '- matière "reading" : défis de compréhension input_type "multiple_choice", '
+    'recognition_mode "option", avec 3 options. '
+    '- matière "mixed" : alterne math (number_pad) et lecture (multiple_choice). '
+    "- Dictée : uniquement si le thème demandé par l'utilisateur évoque la "
+    "dictée, l'orthographe, des mots à écrire ou à mémoriser. Dans ce cas, "
+    'produis des défis input_type "dictee", recognition_mode "word_text" : '
+    "l'enfant entend un mot ou une courte phrase et l'écrit sur l'ardoise. "
+    "display_text et spoken_text doivent être IDENTIQUES (le texte dicté n'est "
+    "pas affiché à l'écran), expected_answer doit être égal à ce même texte, "
+    "options [], accepted_aliases liste les fautes courantes (accents, "
+    "singulier/pluriel), show_letter_boxes true pour afficher une case par "
+    "lettre. "
+    "Chaque défi contient : subject (math|reading), topic, input_type "
+    "(number_pad|multiple_choice|dictee|handwriting_pad), display_text, "
+    "spoken_text, hint_text, expected_answer, accepted_aliases (liste), "
+    "recognition_mode (numeric_digit|option|word_text), points, "
+    "show_letter_boxes (booléen), options (liste d'objets avec order_index, "
+    "label, value, icon). "
+    "Contraintes : spoken_text, hint_text et display_text limités à 255 "
+    "caractères. Pour une dictée, display_text == spoken_text == "
+    "expected_answer. Écris tout en français."
+)
+
 
 class AIProviderError(Exception):
     """Base class for AI provider failures, carrying the upstream HTTP status."""
