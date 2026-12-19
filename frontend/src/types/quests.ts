@@ -1,4 +1,4 @@
-export type QuestGrade = "CP" | "CE1" | "CE2" | "CM1";
+export type QuestGrade = "CP" | "CE1" | "CE2" | "CM1" | "CM2";
 export type QuestSubject = "math" | "reading" | "mixed";
 export type QuestTheme = "sunburst_jump_rope" | "sunburst_thinking" | "sunburst_cheering";
 export type QuestStatus = "draft" | "published";
@@ -67,6 +67,7 @@ export const GRADE_LABELS: Record<QuestGrade, string> = {
   CE1: "CE1 (7-8 ans)",
   CE2: "CE2 (8-9 ans)",
   CM1: "CM1 (9 ans)",
+  CM2: "CM2 (10 ans)",
 };
 
 export const SUBJECT_LABELS: Record<QuestSubject, string> = {
@@ -75,7 +76,7 @@ export const SUBJECT_LABELS: Record<QuestSubject, string> = {
   mixed: "Mixte",
 };
 
-export const GRADE_ORDER: QuestGrade[] = ["CP", "CE1", "CE2", "CM1"];
+export const GRADE_ORDER: QuestGrade[] = ["CP", "CE1", "CE2", "CM1", "CM2"];
 export const SUBJECT_ORDER: QuestSubject[] = ["math", "reading", "mixed"];
 
 export type ChallengeInputType = "handwriting_pad" | "number_pad" | "multiple_choice" | "dictee";

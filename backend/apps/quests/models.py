@@ -11,6 +11,7 @@ class Quest(UUIDMixin, TimestampMixin):
         ("CE1", "CE1 (7-8 ans)"),
         ("CE2", "CE2 (8-9 ans)"),
         ("CM1", "CM1 (9 ans)"),
+        ("CM2", "CM2 (10 ans)"),
     )
 
     SUBJECT_CHOICES = (

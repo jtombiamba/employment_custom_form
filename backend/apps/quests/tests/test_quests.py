@@ -24,6 +24,15 @@ class TestQuestCRUD:
         assert resp.data["status"] == "draft"
         assert resp.data["owner_id"] is not None
 
+    def test_create_quest_cm2_grade(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/",
+            {"title": "Maths CM2", "target_grade": "CM2"},
+            format="json",
+        )
+        assert resp.status_code == 201
+        assert resp.data["target_grade"] == "CM2"
+
     def test_list_quests_returns_own_only(self, auth_client, user, other_user):
         Quest.objects.create(owner=user, title="Ma quête")
         Quest.objects.create(owner=other_user, title="Quête de l'autre")
