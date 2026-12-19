@@ -1,0 +1,50 @@
+[
+  {
+    "title": "Programme de français du cycle 2",
+    "cycle": "cycle 2",
+    "discipline": "français",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/Annexe%203%20%E2%80%93%20Programme%20de%20fran%C3%A7ais%20du%20cycle%202-403818.pdf"
+  },
+  {
+    "title": "Programme de mathématiques du cycle 2",
+    "cycle": "cycle 2",
+    "discipline": "mathématiques",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/Annexe%204%20%E2%80%93%20Programme%20de%20math%C3%A9matiques%20du%20cycle%202-403821.pdf"
+  },
+  {
+    "title": "Programme de sciences et technologie du cycle 2",
+    "cycle": "cycle 2",
+    "discipline": "sciences et technologie",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/annexe-1-programme-de-sciences-et-technologie-du-cycle-2-517289.pdf"
+  },
+  {
+    "title": "Programme d'histoire-géographie du cycle 2",
+    "cycle": "cycle 2",
+    "discipline": "histoire-géographie",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/annexe-3-programme-d-histoire-geographie-cycle-2-516776.pdf"
+  },
+  {
+    "title": "Programme de français du cycle 3",
+    "cycle": "cycle 3",
+    "discipline": "français",
+    "url": "https://www.education.gouv.fr/sites/default/files/programme-de-fran-ais-pour-le-cycle-3-439824.pdf"
+  },
+  {
+    "title": "Programme de mathématiques du cycle 3",
+    "cycle": "cycle 3",
+    "discipline": "mathématiques",
+    "url": "https://www.education.gouv.fr/sites/default/files/programme-de-math-matiques-pour-le-cycle-3-439827.pdf"
+  },
+  {
+    "title": "Programme de sciences et technologie du cycle 3",
+    "cycle": "cycle 3",
+    "discipline": "sciences et technologie",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/annexe-2-programme-de-sciences-et-technologie-du-cycle-3-517292.pdf"
+  },
+  {
+    "title": "Programme d'histoire-géographie du cycle 3",
+    "cycle": "cycle 3",
+    "discipline": "histoire-géographie",
+    "url": "https://www.education.gouv.fr/sites/default/files/document/annexe-4-programme-d-histoire-geographie-cycle-3-516779.pdf"
+  }
+]

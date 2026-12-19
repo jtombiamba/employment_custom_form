@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.responses.apps.ResponsesConfig",
     "apps.quests.apps.QuestsConfig",
     "apps.jobs.apps.JobsConfig",
+    "apps.curriculum.apps.CurriculumConfig",
 ]
 
 MIDDLEWARE = [
