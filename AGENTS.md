@@ -23,6 +23,14 @@ Backend tests (from `backend/`):
 Dependencies are managed with `uv` (`uv sync`, `uv lock`). Ruff is enforced via
 pre-commit (not installed in the venv): `pre-commit run --all-files`.
 
+Seed the RAG curriculum corpus (downloads, chunks, embeds and stores the
+official program PDFs listed in `apps/curriculum/seed/sources.json`):
+
+```bash
+python manage.py seed_curriculum              # all sources
+python manage.py seed_curriculum --source URL # a single source
+```
+
 Frontend (from `frontend/`):
 
 ```bash
@@ -38,10 +46,13 @@ AI capabilities are abstracted behind provider-agnostic facades that delegate
 to a per-capability registry (`backend/apps/quests/services/providers/`).
 
 - Capabilities: `text` (quest generation), `vision` (handwriting recognition),
-  `tts` (narration).
+  `tts` (narration), `embedding` (vector embeddings for RAG).
 - Selection via `AI_TEXT_PROVIDER`, `AI_VISION_PROVIDER`, `AI_TTS_PROVIDER`,
-  falling back to legacy `AI_PROVIDER`; `AI_MOCK=True` forces `mock`.
+  `AI_EMBEDDING_PROVIDER`, falling back to legacy `AI_PROVIDER`;
+  `AI_MOCK=True` forces `mock`.
 - Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
+  `embedding` supports `mock` and `qwen` (`QWEN_EMBEDDING_MODEL`,
+  `text-embedding-v3` by default).
 - TTS has a Gemini provider that uses the **native** REST API
   (`x-goog-api-key`, `POST /v1beta/interactions`) — not the OpenAI compatibility
   layer. It defaults to `gemini-3.8-flash-lite-tts` with the French Extended
@@ -62,6 +73,25 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
 
 Add a new provider by subclassing the Protocols in `providers/base.py` and
 registering it in `providers/__init__.py`.
+
+## RAG / curriculum
+
+Quest generation is retrieval-augmented: the `apps/curriculum` app stores the
+official program passages as embedded chunks, and `services/ai.py` injects the
+most relevant ones into the generation prompt.
+
+- Data lives in `apps/curriculum` with the same layering as the rest of the
+  backend: `models.py` (data), `repositories.py` (writes), `selectors.py`
+  (reads), `services/` (chunking, embedding, retrieval, ingest — never touch the
+  ORM directly).
+- Grades map to cycles: CP/CE1/CE2 → cycle 2, CM1/CM2 → cycle 3
+  (`services/retrieval.py`). Grades are CP, CE1, CE2, CM1, CM2.
+- Retrieval is best-effort: an empty corpus, unknown grade, or embedding error
+  degrades to `[]` so generation never blocks on RAG. Controlled by
+  `AI_RAG_ENABLED` and `AI_RAG_TOP_K`.
+- `seed_curriculum` (see Commands) downloads the PDFs from
+  `apps/curriculum/seed/sources.json`, chunks them and stores their embeddings;
+  it is idempotent per source URL.
 
 ## Conventions
 
