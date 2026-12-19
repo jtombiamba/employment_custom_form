@@ -262,6 +262,7 @@ AI_MOCK = os.getenv("AI_MOCK", "True") == "True"
 AI_TEXT_PROVIDER = os.getenv("AI_TEXT_PROVIDER", "")
 AI_VISION_PROVIDER = os.getenv("AI_VISION_PROVIDER", "")
 AI_TTS_PROVIDER = os.getenv("AI_TTS_PROVIDER", "")
+AI_EMBEDDING_PROVIDER = os.getenv("AI_EMBEDDING_PROVIDER", "")
 
 # Circuit breaker (per-capability, in-memory)
 AI_CIRCUIT_BREAKER_ENABLED = os.getenv("AI_CIRCUIT_BREAKER_ENABLED", "True") == "True"
@@ -289,6 +290,7 @@ QWEN_BASE_URL = os.getenv(
     "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
 )
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-plus")
+QWEN_EMBEDDING_MODEL = os.getenv("QWEN_EMBEDDING_MODEL", "text-embedding-v3")
 QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
 QWEN_TTS_BASE_URL = os.getenv(
     "QWEN_TTS_BASE_URL", "https://dashscope-intl.aliyuncs.com/api/v1"

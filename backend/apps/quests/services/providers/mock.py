@@ -1,5 +1,6 @@
 """Deterministic offline providers (default in dev/tests)."""
 
+import hashlib
 import logging
 from typing import Any
 
@@ -8,6 +9,16 @@ from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import ChallengeDict, RecognitionResult
 
 logger = logging.getLogger(__name__)
+
+# Dimensionality of the deterministic mock embedding vectors.
+_MOCK_EMBED_DIM = 32
+
+
+def _deterministic_vector(text: str) -> list[float]:
+    """Map ``text`` to a stable pseudo-random vector in ``[-1, 1]``."""
+    digest = hashlib.sha256(text.encode("utf-8")).digest()
+    return [(digest[i % len(digest)] / 127.5) - 1.0 for i in range(_MOCK_EMBED_DIM)]
+
 
 MATH_TEMPLATES = [
     {
@@ -130,6 +141,12 @@ class MockTextProvider:
                 challenge["topic"] = topic
             challenges.append(challenge)
         return GenerationResult(challenges=challenges, usage=Usage(), provider="mock")
+
+
+class MockEmbeddingProvider:
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        logger.info("AI embedding call provider=mock (no external call)")
+        return [_deterministic_vector(text) for text in texts]
 
 
 class MockVisionProvider:

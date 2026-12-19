@@ -19,6 +19,7 @@ from apps.quests.services.providers._clients import (
 )
 from apps.quests.services.providers.base import (
     TEXT_SYSTEM_PROMPT,
+    EmbeddingError,
     HandwritingRecognitionError,
     QuestGenerationError,
     TTSSynthesisError,
@@ -99,6 +100,33 @@ class QwenTextProvider:
             ),
             provider="qwen",
         )
+
+
+class QwenEmbeddingProvider:
+    def __init__(self, client: Any = None) -> None:
+        self._client = client or qwen_client()
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        start = time.monotonic()
+        try:
+            response = self._client.embeddings.create(
+                model=settings.QWEN_EMBEDDING_MODEL, input=texts
+            )
+        except openai.OpenAIError as exc:
+            _log_api_error("qwen", "embedding", exc)
+            raise EmbeddingError(
+                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
+            ) from exc
+        duration_ms = (time.monotonic() - start) * 1000
+        vectors = [item.embedding for item in response.data]
+        logger.info(
+            "AI embedding call model=%s provider=qwen duration_ms=%.0f texts=%s dims=%s",
+            settings.QWEN_EMBEDDING_MODEL,
+            duration_ms,
+            len(texts),
+            len(vectors[0]) if vectors else 0,
+        )
+        return vectors
 
 
 class QwenVisionProvider:

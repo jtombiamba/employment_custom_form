@@ -16,11 +16,13 @@ from apps.quests.services.providers.gemini import (
     GeminiVisionProvider,
 )
 from apps.quests.services.providers.mock import (
+    MockEmbeddingProvider,
     MockTextProvider,
     MockTTSProvider,
     MockVisionProvider,
 )
 from apps.quests.services.providers.qwen import (
+    QwenEmbeddingProvider,
     QwenTextProvider,
     QwenTTSProvider,
     QwenVisionProvider,
@@ -32,6 +34,8 @@ _REGISTRY = {
     ("text", "mock"): MockTextProvider,
     ("text", "qwen"): QwenTextProvider,
     ("text", "gemini"): GeminiTextProvider,
+    ("embedding", "mock"): MockEmbeddingProvider,
+    ("embedding", "qwen"): QwenEmbeddingProvider,
     ("vision", "mock"): MockVisionProvider,
     ("vision", "qwen"): QwenVisionProvider,
     ("vision", "gemini"): GeminiVisionProvider,
@@ -54,7 +58,7 @@ def provider_name(capability: str) -> str:
 def get_provider(capability: str) -> Any:
     """Return an instance of the configured provider for ``capability``.
 
-    ``capability`` is one of ``"text"``, ``"vision"``, ``"tts"``.
+    ``capability`` is one of ``"text"``, ``"embedding"``, ``"vision"``, ``"tts"``.
     """
     name = provider_name(capability)
     provider_cls = _REGISTRY.get((capability, name))

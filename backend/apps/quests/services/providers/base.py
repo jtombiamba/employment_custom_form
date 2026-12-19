@@ -49,6 +49,10 @@ class QuestGenerationError(AIProviderError):
     """Raised when quest generation fails."""
 
 
+class EmbeddingError(AIProviderError):
+    """Raised when embedding generation fails."""
+
+
 class HandwritingRecognitionError(AIProviderError):
     """Raised when handwriting recognition fails."""
 
@@ -76,6 +80,13 @@ class TextProvider(Protocol):
         self, *, grade: str, subject: str, topic: str, count: int
     ) -> GenerationResult:
         """Return challenges plus the token usage of the call."""
+
+
+class EmbeddingProvider(Protocol):
+    """Embeds texts into dense vectors for retrieval."""
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """Return one dense vector per input text."""
 
 
 class VisionProvider(Protocol):
