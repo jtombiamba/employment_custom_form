@@ -37,6 +37,21 @@ TEXT_SYSTEM_PROMPT = (
 )
 
 
+def build_text_user_prompt(
+    count: int, topic: str, context: list[str] | None = None
+) -> str:
+    """Build the user prompt, appending retrieved curriculum context when present."""
+    prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
+    if context:
+        excerpts = "\n".join(f"- {excerpt}" for excerpt in context)
+        prompt += (
+            "\n\nContexte (programmes officiels) : appuie-toi sur ces extraits "
+            "pour que les défis correspondent au niveau et aux attendus du "
+            f"programme.\n{excerpts}"
+        )
+    return prompt
+
+
 class AIProviderError(Exception):
     """Base class for AI provider failures, carrying the upstream HTTP status."""
 
@@ -77,7 +92,13 @@ class TextProvider(Protocol):
     """Generates quest challenges from a natural-language request."""
 
     def generate_challenges(
-        self, *, grade: str, subject: str, topic: str, count: int
+        self,
+        *,
+        grade: str,
+        subject: str,
+        topic: str,
+        count: int,
+        context: list[str] | None = None,
     ) -> GenerationResult:
         """Return challenges plus the token usage of the call."""
 

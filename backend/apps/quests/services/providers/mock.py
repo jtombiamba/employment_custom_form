@@ -122,7 +122,13 @@ def _challenge_from_template(
 
 class MockTextProvider:
     def generate_challenges(
-        self, *, grade: str, subject: str, topic: str, count: int
+        self,
+        *,
+        grade: str,
+        subject: str,
+        topic: str,
+        count: int,
+        context: list[str] | None = None,
     ) -> GenerationResult:
         logger.info("AI text call provider=mock (no external call)")
         subjects = {

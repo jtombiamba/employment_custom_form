@@ -3,6 +3,9 @@
 import logging
 import time
 
+from django.conf import settings
+
+from apps.curriculum.services.retrieval import retrieve_context
 from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import CircuitOpenError, QuestGenerationError
 from apps.quests.services.providers.breaker import get_breaker
@@ -25,12 +28,17 @@ def generate_challenges(
         topic,
         count,
     )
+    context = _retrieve_context(provider, grade, subject, topic)
     start = time.monotonic()
     try:
         breaker = get_breaker("text", provider)
         if breaker is None:
             result = get_provider("text").generate_challenges(
-                grade=grade, subject=subject, topic=topic, count=count
+                grade=grade,
+                subject=subject,
+                topic=topic,
+                count=count,
+                context=context or None,
             )
         else:
             result = breaker.call(
@@ -39,6 +47,7 @@ def generate_challenges(
                 subject=subject,
                 topic=topic,
                 count=count,
+                context=context or None,
             )
     except CircuitOpenError as exc:
         logger.warning("AI text request blocked by open circuit provider=%s", provider)
@@ -62,3 +71,18 @@ def generate_challenges(
         duration_ms,
     )
     return result
+
+
+def _retrieve_context(provider: str, grade: str, subject: str, topic: str) -> list[str]:
+    """Retrieve curriculum context for the request, degrading to ``[]``.
+
+    The mock provider is skipped (its embeddings are meaningless) and any
+    retrieval failure is swallowed so RAG can never block generation.
+    """
+    if provider == "mock" or not getattr(settings, "AI_RAG_ENABLED", True):
+        return []
+    try:
+        return retrieve_context(grade=grade, subject=subject, topic=topic)
+    except Exception:
+        logger.exception("RAG retrieval failed; generating without context")
+        return []

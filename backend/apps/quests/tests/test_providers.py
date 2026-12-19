@@ -13,7 +13,11 @@ from apps.quests.services.providers._clients import (
     gemini_vision_client,
     qwen_vision_client,
 )
-from apps.quests.services.providers.base import QuestGenerationError, TTSSynthesisError
+from apps.quests.services.providers.base import (
+    QuestGenerationError,
+    TTSSynthesisError,
+    build_text_user_prompt,
+)
 from apps.quests.services.providers.gemini import (
     GeminiTextProvider,
     GeminiTTSProvider,
@@ -146,6 +150,31 @@ def test_gemini_parser_rejects_missing_challenges_key():
 def test_gemini_parser_rejects_no_json():
     with pytest.raises(QuestGenerationError):
         _parse_challenges("pas de json ici")
+
+
+def test_build_text_user_prompt_without_context():
+    prompt = build_text_user_prompt(3, "les fractions")
+    assert "3 défis" in prompt
+    assert "les fractions" in prompt
+    assert "programmes officiels" not in prompt
+
+
+def test_build_text_user_prompt_injects_context():
+    prompt = build_text_user_prompt(2, "", ["passage un", "passage deux"])
+    assert "programmes officiels" in prompt
+    assert "passage un" in prompt
+    assert "passage deux" in prompt
+
+
+@override_settings(AI_MOCK=False, GEMINI_MODEL="gemini-2.5-flash-lite")
+def test_gemini_text_injects_context():
+    client = FakeOpenAI(chat_content=json.dumps({"challenges": [{"subject": "math"}]}))
+    GeminiTextProvider(client=client).generate_challenges(
+        grade="CP", subject="math", topic="", count=1, context=["extrait officiel"]
+    )
+    user = client.chat_kwargs["messages"][1]["content"]
+    assert "extrait officiel" in user
+    assert "programmes officiels" in user
 
 
 @override_settings(AI_MOCK=False, GEMINI_VL_MODEL="gemini-2.5-flash-lite")

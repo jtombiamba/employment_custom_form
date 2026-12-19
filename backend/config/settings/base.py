@@ -265,6 +265,12 @@ AI_VISION_PROVIDER = os.getenv("AI_VISION_PROVIDER", "")
 AI_TTS_PROVIDER = os.getenv("AI_TTS_PROVIDER", "")
 AI_EMBEDDING_PROVIDER = os.getenv("AI_EMBEDDING_PROVIDER", "")
 
+# Retrieval-augmented generation (RAG): inject official curriculum passages
+# into quest generation. Best-effort — falls back to plain generation on any
+# error or empty corpus.
+AI_RAG_ENABLED = os.getenv("AI_RAG_ENABLED", "True") == "True"
+AI_RAG_TOP_K = int(os.getenv("AI_RAG_TOP_K", "4"))
+
 # Circuit breaker (per-capability, in-memory)
 AI_CIRCUIT_BREAKER_ENABLED = os.getenv("AI_CIRCUIT_BREAKER_ENABLED", "True") == "True"
 AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD = int(

@@ -24,6 +24,7 @@ from apps.quests.services.providers.base import (
     HandwritingRecognitionError,
     QuestGenerationError,
     TTSSynthesisError,
+    build_text_user_prompt,
 )
 from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import RecognitionResult
@@ -99,10 +100,16 @@ class GeminiTextProvider:
         self._client = client or gemini_client()
 
     def generate_challenges(
-        self, *, grade: str, subject: str, topic: str, count: int
+        self,
+        *,
+        grade: str,
+        subject: str,
+        topic: str,
+        count: int,
+        context: list[str] | None = None,
     ) -> GenerationResult:
         system_prompt = TEXT_SYSTEM_PROMPT.format(grade=grade, subject=subject)
-        user_prompt = f"Crée {count} défis. Thème personnalisé : {topic or 'aucun'}."
+        user_prompt = build_text_user_prompt(count, topic, context)
         start = time.monotonic()
 
         try:
