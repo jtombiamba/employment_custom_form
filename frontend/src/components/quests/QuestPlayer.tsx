@@ -71,12 +71,19 @@ export function QuestPlayer() {
   const loadQuest = useCallback(async () => {
     if (!pin) return;
     try {
-      const data = await getPublicQuest(pin);
+      // Fetch the quest and create the playthrough in parallel, then apply all
+      // state in a single (batched) render. Otherwise the auto-read effect can
+      // fire while the player is still in its loading state (playthroughId not
+      // yet set) and the narration <audio> element is not mounted, so the
+      // first question falls back to speech synthesis instead of the S3 audio.
+      const [data, { playthrough_id }] = await Promise.all([
+        getPublicQuest(pin),
+        startPlaythrough(pin),
+      ]);
       setQuest(data);
       setStatuses(data.challenges.map(() => "pending"));
       setAttemptCounts(data.challenges.map(() => 0));
       setTotalPoints(data.challenges.reduce((sum, c) => sum + c.points, 0));
-      const { playthrough_id } = await startPlaythrough(pin);
       setPlaythroughId(playthrough_id);
     } catch (err) {
       setError(extractApiError(err).message);

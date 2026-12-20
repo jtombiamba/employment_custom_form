@@ -5,7 +5,11 @@ export interface Features {
   quests: boolean;
 }
 
-export const DEFAULT_NARRATION_TIMEOUT_MS = 3000;
+// Time (ms) a narration download may stall without any `progress` before the
+// player falls back to browser speech synthesis. It is reset on every progress
+// event, so a slow-but-alive S3 fetch never triggers it; only a truly stalled
+// load does.
+export const DEFAULT_NARRATION_TIMEOUT_MS = 30000;
 
 const buildTimeConfig: RuntimeConfig = {
   API_BASE_URL: import.meta.env.VITE_API_BASE_URL || "/api",

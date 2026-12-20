@@ -143,7 +143,7 @@ services:
     image: ${IMAGE_PREFIX:-ghcr.io/owner/repo}-frontend:main
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
-      VITE_NARRATION_TIMEOUT_MS: ${VITE_NARRATION_TIMEOUT_MS:-3000}
+      VITE_NARRATION_TIMEOUT_MS: ${VITE_NARRATION_TIMEOUT_MS:-30000}
       VITE_FEATURES: ${VITE_FEATURES:-all}
       APP_VERSION: ${APP_VERSION:-}
     depends_on:

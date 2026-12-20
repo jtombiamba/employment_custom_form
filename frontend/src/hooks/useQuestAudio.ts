@@ -53,11 +53,21 @@ export function useQuestAudio({
     }
 
     let settled = false;
+    let stallTimer: number | undefined;
+
+    const clearStallTimer = () => {
+      if (stallTimer !== undefined) {
+        window.clearTimeout(stallTimer);
+        stallTimer = undefined;
+      }
+    };
 
     const cleanup = () => {
-      window.clearTimeout(timer);
+      clearStallTimer();
       audio.removeEventListener("playing", onPlaying);
       audio.removeEventListener("error", onError);
+      audio.removeEventListener("progress", armStallTimer);
+      audio.removeEventListener("canplay", onCanPlay);
     };
 
     const fallback = () => {
@@ -76,10 +86,39 @@ export function useQuestAudio({
 
     const onError = () => fallback();
 
-    const timer = window.setTimeout(fallback, getNarrationTimeoutMs());
+    const armStallTimer = () => {
+      if (settled) return;
+      clearStallTimer();
+      stallTimer = window.setTimeout(fallback, getNarrationTimeoutMs());
+    };
+
+    const start = () => {
+      if (settled) return;
+      audio.play().catch((err) => {
+        if (err?.name === "AbortError") return;
+        fallback();
+      });
+    };
+
+    const onCanPlay = () => {
+      if (settled) return;
+      start();
+    };
 
     audio.addEventListener("playing", onPlaying);
     audio.addEventListener("error", onError);
+    audio.addEventListener("progress", armStallTimer);
+
+    // Only start playback once enough data is buffered. On the first question
+    // the S3 presigned URL is fetched cold, so waiting for `canplay` keeps the
+    // stall timer from racing a slow-but-alive download. The timer is reset on
+    // every `progress` event, so it only fires when the load truly stalls.
+    if (audio.readyState >= 3) {
+      start();
+    } else {
+      audio.addEventListener("canplay", onCanPlay);
+      armStallTimer();
+    }
 
     narrationCleanupRef.current = () => {
       if (settled) return;
@@ -87,11 +126,6 @@ export function useQuestAudio({
       cleanup();
       audio.pause();
     };
-
-    audio.play().catch((err) => {
-      if (err?.name === "AbortError") return;
-      fallback();
-    });
   }, [audioSrc, speak, spokenText]);
 
   useEffect(() => {
