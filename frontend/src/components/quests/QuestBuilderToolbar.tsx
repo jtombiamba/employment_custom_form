@@ -13,6 +13,7 @@ interface QuestBuilderToolbarProps {
   isPublished: boolean;
   hasPublishedVersion: boolean;
   questId: string;
+  onBack: () => void;
   onPublish: () => void;
   onCreateVersion: () => void;
   onShowLinks: () => void;
@@ -28,6 +29,7 @@ export function QuestBuilderToolbar({
   isPublished,
   hasPublishedVersion,
   questId,
+  onBack,
   onPublish,
   onCreateVersion,
   onShowLinks,
@@ -37,12 +39,27 @@ export function QuestBuilderToolbar({
   return (
     <header className="border-b border-amber-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl items-center justify-between">
-        <div>
-          <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{title}</h1>
-          <p className="text-xs text-gray-500">
-            Version {versionNumber} · {statusLabel}
-            {isSaving && <span className="ml-2 text-[#FF8C7A]">Enregistrement…</span>}
-          </p>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="rounded p-1 text-gray-400 hover:bg-amber-50 hover:text-gray-600"
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 19l-7-7m0 0l7-7m0 0l-7 7"
+              />
+            </svg>
+          </button>
+          <div>
+            <h1 className="text-base font-semibold text-gray-900 sm:text-lg">{title}</h1>
+            <p className="text-xs text-gray-500">
+              Version {versionNumber} · {statusLabel}
+              {isSaving && <span className="ml-2 text-[#FF8C7A]">Enregistrement…</span>}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {isEditable && hasChallenges && (

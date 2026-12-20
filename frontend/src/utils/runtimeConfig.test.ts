@@ -78,3 +78,25 @@ describe("getAppVersion", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("getMaxChallengesPerQuest", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("defaults to 20 when nothing is configured", async () => {
+    vi.stubGlobal("window", undefined);
+    const { getMaxChallengesPerQuest } = await import("./runtimeConfig");
+    expect(getMaxChallengesPerQuest()).toBe(20);
+    vi.unstubAllGlobals();
+  });
+
+  it("reads an override from the runtime-injected config", async () => {
+    vi.stubGlobal("window", {
+      __RUNTIME_CONFIG__: { API_BASE_URL: "/api", MAX_CHALLENGES_PER_QUEST: 12 },
+    });
+    const { getMaxChallengesPerQuest } = await import("./runtimeConfig");
+    expect(getMaxChallengesPerQuest()).toBe(12);
+    vi.unstubAllGlobals();
+  });
+});

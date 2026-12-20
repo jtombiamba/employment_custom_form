@@ -11,10 +11,15 @@ export interface Features {
 // load does.
 export const DEFAULT_NARRATION_TIMEOUT_MS = 30000;
 
+// Hard cap on challenges per quest version. Mirrors the backend's
+// `QUESTS_MAX_CHALLENGES` setting; the UI freezes challenge creation at it.
+export const DEFAULT_MAX_CHALLENGES_PER_QUEST = 20;
+
 const buildTimeConfig: RuntimeConfig = {
   API_BASE_URL: import.meta.env.VITE_API_BASE_URL || "/api",
   MEDIA_CDN_URL: import.meta.env.VITE_MEDIA_CDN_URL || "",
   NARRATION_TIMEOUT_MS: Number(import.meta.env.VITE_NARRATION_TIMEOUT_MS) || undefined,
+  MAX_CHALLENGES_PER_QUEST: Number(import.meta.env.VITE_MAX_CHALLENGES_PER_QUEST) || undefined,
   FEATURES: import.meta.env.VITE_FEATURES || "all",
 };
 
@@ -71,6 +76,12 @@ export function getNarrationTimeoutMs(): number {
   const raw = runtimeConfig.NARRATION_TIMEOUT_MS ?? DEFAULT_NARRATION_TIMEOUT_MS;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_NARRATION_TIMEOUT_MS;
+}
+
+export function getMaxChallengesPerQuest(): number {
+  const raw = runtimeConfig.MAX_CHALLENGES_PER_QUEST ?? DEFAULT_MAX_CHALLENGES_PER_QUEST;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_CHALLENGES_PER_QUEST;
 }
 
 export function resolveMediaUrl(path: string): string {

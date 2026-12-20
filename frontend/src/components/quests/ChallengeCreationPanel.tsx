@@ -4,6 +4,7 @@ import { MagicBuilder } from "./MagicBuilder";
 
 interface ChallengeCreationPanelProps {
   defaultGrade: string;
+  isFull: boolean;
   onAddChallenge: (type: ChallengeInputType) => void;
   onGenerated: (challenges: ChallengePayload[]) => void;
   onError: (message: string) => void;
@@ -11,6 +12,7 @@ interface ChallengeCreationPanelProps {
 
 export function ChallengeCreationPanel({
   defaultGrade,
+  isFull,
   onAddChallenge,
   onGenerated,
   onError,
@@ -19,7 +21,7 @@ export function ChallengeCreationPanel({
     <>
       <MagicBuilder
         defaultGrade={defaultGrade}
-        isEnabled
+        isEnabled={!isFull}
         onGenerated={onGenerated}
         onError={onError}
       />
@@ -30,7 +32,8 @@ export function ChallengeCreationPanel({
             <button
               key={type}
               onClick={() => onAddChallenge(type)}
-              className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100"
+              disabled={isFull}
+              className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               + {INPUT_TYPE_LABELS[type]}
             </button>
