@@ -69,6 +69,7 @@ services:
     # The entrypoint (backend/entrypoint.sh) already waits for PostgreSQL,
     # compiles messages, and collects static files. This command only needs
     # to run migrations and start the dev server.
+    # python manage.py seed_curriculum &&
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"

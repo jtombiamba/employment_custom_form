@@ -13,7 +13,7 @@ from apps.curriculum.services.embedding import embed_texts
 
 logger = logging.getLogger(__name__)
 
-EMBED_BATCH_SIZE = 32
+EMBED_BATCH_SIZE = 20
 _DOWNLOAD_TIMEOUT_SECONDS = 60.0
 
 
