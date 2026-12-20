@@ -19,6 +19,7 @@ from apps.accounts.services.credits import (
 from apps.jobs.service import enqueue
 from apps.jobs.tasks import run_due_jobs
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
+from apps.quests.pagination import QuestPagination
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
 from apps.quests.selectors import (
     challenges_with_tts_tokens,
@@ -62,6 +63,7 @@ def _challenges_prefetch() -> Prefetch:
 
 class QuestListCreateView(generics.ListCreateAPIView):
     permission_classes = (IsAuthenticated,)
+    pagination_class = QuestPagination
 
     def get_serializer_class(self) -> type[serializers.ModelSerializer]:
         if self.request.method == "POST":
@@ -78,6 +80,7 @@ class QuestListCreateView(generics.ListCreateAPIView):
                     queryset=challenges_with_tts_tokens().prefetch_related("options"),
                 )
             )
+            .order_by("-created_at")
         )
 
     def perform_create(self, serializer: QuestCreateSerializer) -> None:

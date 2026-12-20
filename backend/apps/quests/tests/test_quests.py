@@ -39,7 +39,25 @@ class TestQuestCRUD:
 
         resp = auth_client.get("/api/quests/")
         assert resp.status_code == 200
-        assert [q["title"] for q in resp.data] == ["Ma quête"]
+        assert [q["title"] for q in resp.data["results"]] == ["Ma quête"]
+        assert resp.data["count"] == 1
+
+    def test_list_quests_paginates(self, auth_client, user):
+        for index in range(12):
+            Quest.objects.create(owner=user, title=f"Quête {index}")
+
+        resp = auth_client.get("/api/quests/")
+        assert resp.status_code == 200
+        assert resp.data["count"] == 12
+        assert len(resp.data["results"]) == 10
+        assert resp.data["next"] is not None
+        assert resp.data["previous"] is None
+
+        page2 = auth_client.get("/api/quests/", {"page": 2})
+        assert page2.status_code == 200
+        assert len(page2.data["results"]) == 2
+        assert page2.data["next"] is None
+        assert page2.data["previous"] is not None
 
     def test_retrieve_quest(self, auth_client, user):
         quest = Quest.objects.create(owner=user, title="Lecture CP")
