@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import {
@@ -9,6 +9,7 @@ import {
   getQuest,
   getVersion,
   listChallenges,
+  listShareLinks,
   listVersions,
   publishVersion,
   reorderChallenges,
@@ -38,7 +39,6 @@ const VERSION_STATUS_LABELS: Record<string, string> = {
 
 export function QuestBuilder() {
   const { id: questId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { success, error: showError } = useToast();
 
   const {
@@ -59,6 +59,8 @@ export function QuestBuilder() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [shareLinks, setShareLinks] = useState<ShareLink[]>([]);
+  const [shareTitle, setShareTitle] = useState("Quête publiée ! 🎉");
+  const [hasPublishedVersion, setHasPublishedVersion] = useState(false);
 
   const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
   const isEditable = currentVersion?.status === "draft";
@@ -71,6 +73,7 @@ export function QuestBuilder() {
       setQuest(questData);
 
       const versionsData = await listVersions(questId);
+      setHasPublishedVersion(versionsData.some((v) => v.status === "published"));
 
       const active =
         versionsData.find((v) => v.status === "draft") ??
@@ -178,11 +181,24 @@ export function QuestBuilder() {
       setVersion(published);
       setShareLinks(published.share_links);
       setQuest(await getQuest(questId));
+      setHasPublishedVersion(true);
+      setShareTitle("Quête publiée ! 🎉");
       setShowShareModal(true);
     } catch (err) {
       showError(extractApiError(err).message);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleShowLinks = async () => {
+    if (!questId) return;
+    try {
+      setShareLinks(await listShareLinks(questId));
+      setShareTitle("Liens de la quête");
+      setShowShareModal(true);
+    } catch (err) {
+      showError(extractApiError(err).message);
     }
   };
 
@@ -244,10 +260,11 @@ export function QuestBuilder() {
         isEditable={isEditable}
         hasChallenges={challenges.length > 0}
         isPublished={currentVersion.status === "published"}
+        hasPublishedVersion={hasPublishedVersion}
         questId={quest.id}
-        onBack={() => navigate("/quests")}
         onPublish={() => setShowPublishModal(true)}
         onCreateVersion={handleCreateVersion}
+        onShowLinks={handleShowLinks}
       />
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
@@ -291,6 +308,7 @@ export function QuestBuilder() {
       <ShareModal
         isOpen={showShareModal}
         shareLinks={shareLinks}
+        title={shareTitle}
         onClose={() => setShowShareModal(false)}
       />
     </div>
