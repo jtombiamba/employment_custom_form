@@ -6,12 +6,16 @@ import { GRADE_LABELS } from "../../types/quests";
 import { useToast } from "../shared/useToast";
 import { extractApiError } from "../../utils/errors";
 import { ParticipantCard } from "./ParticipantCard";
+import { PaginationControls } from "../shared/PaginationControls";
+
+const PAGE_SIZE = 10;
 
 export function Report() {
   const { id: questId } = useParams<{ id: string }>();
   const { error: showError } = useToast();
   const [report, setReport] = useState<QuestReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
 
   const loadReport = useCallback(async () => {
     if (!questId) return;
@@ -44,6 +48,9 @@ export function Report() {
       </div>
     );
   }
+
+  const pageCount = Math.max(1, Math.ceil(report.playthroughs.length / PAGE_SIZE));
+  const visiblePlaythroughs = report.playthroughs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="min-h-screen bg-amber-50">
@@ -86,11 +93,20 @@ export function Report() {
         {report.playthroughs.length === 0 ? (
           <p className="mt-2 text-sm text-gray-500">Aucune partie jouée pour le moment.</p>
         ) : (
-          <div className="mt-3 space-y-3">
-            {report.playthroughs.map((playthrough) => (
-              <ParticipantCard key={playthrough.id} questId={questId!} playthrough={playthrough} />
-            ))}
-          </div>
+          <>
+            <div className="mt-3 space-y-3">
+              {visiblePlaythroughs.map((playthrough) => (
+                <ParticipantCard
+                  key={playthrough.id}
+                  questId={questId!}
+                  playthrough={playthrough}
+                />
+              ))}
+            </div>
+            <div className="mt-4">
+              <PaginationControls page={page} pageCount={pageCount} onPageChange={setPage} />
+            </div>
+          </>
         )}
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Maîtrise par thème</h2>
