@@ -35,11 +35,12 @@ class TestQuestListQueryCount:
         for i in range(5):
             _make_quest(user, f"Quête {i}")
 
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(5):
             resp = auth_client.get(reverse("quest-list-create"))
 
         assert resp.status_code == 200
-        assert len(resp.data) == 5
+        assert resp.data["count"] == 5
+        assert len(resp.data["results"]) == 5
 
 
 class TestQuestDetailQueryCount:
