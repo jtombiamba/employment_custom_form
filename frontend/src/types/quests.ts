@@ -53,6 +53,13 @@ export interface ShareLink {
   pin: string;
 }
 
+export interface PaginatedQuests {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Quest[];
+}
+
 export interface QuestCreatePayload {
   title: string;
   description?: string;

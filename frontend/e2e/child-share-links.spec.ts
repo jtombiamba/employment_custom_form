@@ -25,8 +25,9 @@ test("parent shares one link per child and each link identifies its child", asyn
 
   await register(page, email);
 
-  // 1. Define two children in the profile modal
-  await page.getByRole("button", { name: "Mes enfants" }).click();
+  // 1. Define two children in the profile modal (opened from the kebab menu)
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: "Mes enfants" }).click();
   await addChild(page, "Léa");
   await addChild(page, "Tom");
   await page.getByRole("button", { name: "Fermer" }).click();

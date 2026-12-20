@@ -2,6 +2,7 @@ import api from "./client";
 import type {
   Challenge,
   ChallengePayload,
+  PaginatedQuests,
   PlaythroughReport,
   Quest,
   QuestCreatePayload,
@@ -20,8 +21,10 @@ export interface QuestUpdatePayload {
   is_archived?: boolean;
 }
 
-export async function listQuests(): Promise<Quest[]> {
-  const { data } = await api.get<Quest[]>("/quests/");
+export async function listQuests(page = 1, pageSize = 10): Promise<PaginatedQuests> {
+  const { data } = await api.get<PaginatedQuests>("/quests/", {
+    params: { page, page_size: pageSize },
+  });
   return data;
 }
 
@@ -47,6 +50,11 @@ export async function archiveQuest(id: string): Promise<void> {
 export async function getQuestReport(id: string): Promise<QuestReport> {
   const { data } = await api.get<QuestReport>(`/quests/${id}/report/`);
   return data;
+}
+
+export async function listShareLinks(questId: string): Promise<ShareLink[]> {
+  const { data } = await api.get<{ share_links: ShareLink[] }>(`/quests/${questId}/links/`);
+  return data.share_links;
 }
 
 export async function getPlaythroughReport(

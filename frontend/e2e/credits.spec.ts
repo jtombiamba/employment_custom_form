@@ -62,8 +62,9 @@ test("parent tops up credits, hits the 24h cooldown, and logs out", async ({ pag
   await shot(page, "credits-topup-cooldown");
   await page.getByRole("button", { name: "Annuler" }).click();
 
-  // Log out from the quests-only screen.
-  await page.getByRole("button", { name: "Déconnexion" }).click();
+  // Log out from the quests-only screen (Déconnexion lives in the kebab menu).
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: "Déconnexion" }).click();
   await page.waitForURL("**/auth");
   await expect(page.getByText("Sign in to your account")).toBeVisible();
   await shot(page, "credits-logged-out");

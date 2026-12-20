@@ -11,6 +11,10 @@ import { getFeatures } from "../../utils/runtimeConfig";
 import { ChildrenModal } from "./ChildrenModal";
 import { CreditsBadge } from "./CreditsBadge";
 import { Footer } from "../shared/Footer";
+import { KebabMenu } from "../shared/KebabMenu";
+import { PaginationControls } from "../shared/PaginationControls";
+
+const PAGE_SIZE = 10;
 
 export function QuestDashboard() {
   const { success, error: showError } = useToast();
@@ -22,6 +26,8 @@ export function QuestDashboard() {
   const [quests, setQuests] = useState<Quest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showChildrenModal, setShowChildrenModal] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -29,19 +35,27 @@ export function QuestDashboard() {
   const [subject, setSubject] = useState("math");
   const [isCreating, setIsCreating] = useState(false);
 
-  const loadQuests = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      setQuests(await listQuests());
-    } catch (err) {
-      showError(extractApiError(err).message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [showError]);
+  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const loadQuests = useCallback(
+    async (targetPage: number) => {
+      setIsLoading(true);
+      try {
+        const data = await listQuests(targetPage, PAGE_SIZE);
+        setQuests(data.results);
+        setTotalCount(data.count);
+        setPage(targetPage);
+      } catch (err) {
+        showError(extractApiError(err).message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [showError],
+  );
 
   useEffect(() => {
-    loadQuests();
+    loadQuests(1);
   }, [loadQuests]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -60,7 +74,7 @@ export function QuestDashboard() {
       setDescription("");
       success("Quête créée !");
       await refreshUser();
-      await loadQuests();
+      await loadQuests(1);
     } catch (err) {
       if (extractApiError(err).code === "NO_CREDITS") openTopup();
       showError(extractApiError(err).message);
@@ -77,14 +91,14 @@ export function QuestDashboard() {
     try {
       await archiveQuest(id);
       success("Quête archivée");
-      await loadQuests();
+      await loadQuests(page);
     } catch (err) {
       showError(extractApiError(err).message);
     }
   };
 
   return (
-    <div className="min-h-screen bg-amber-50">
+    <div className="flex min-h-screen flex-col bg-amber-50">
       <header className="bg-white shadow-sm">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div>
@@ -95,12 +109,6 @@ export function QuestDashboard() {
           </div>
           <div className="flex items-center gap-3">
             <CreditsBadge />
-            <button
-              onClick={() => setShowChildrenModal(true)}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Mes enfants
-            </button>
             {forms && (
               <Link
                 to="/dashboard"
@@ -110,17 +118,22 @@ export function QuestDashboard() {
               </Link>
             )}
             <span className="hidden text-sm text-gray-600 sm:inline">{user?.email}</span>
-            <button
-              onClick={handleLogout}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Déconnexion
-            </button>
+            <KebabMenu
+              items={[
+                {
+                  key: "children",
+                  label: "Mes enfants",
+                  icon: "👧",
+                  onSelect: () => setShowChildrenModal(true),
+                },
+                { key: "logout", label: "Déconnexion", onSelect: handleLogout },
+              ]}
+            />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Create form */}
           <form
@@ -262,6 +275,11 @@ export function QuestDashboard() {
                   </li>
                 ))}
               </ul>
+            )}
+            {!isLoading && quests.length > 0 && (
+              <div className="mt-4">
+                <PaginationControls page={page} pageCount={pageCount} onPageChange={loadQuests} />
+              </div>
             )}
           </div>
         </div>
