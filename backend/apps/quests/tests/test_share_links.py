@@ -64,3 +64,31 @@ class TestShareLinkSelector:
 
         with pytest.raises(NotFound):
             get_share_link("444444")
+
+
+@pytest.mark.django_db
+class TestShareLinksView:
+    def test_empty_when_no_published_version(self, auth_client, user):
+        quest = Quest.objects.create(owner=user, title="Brouillon")
+        resp = auth_client.get(f"/api/quests/{quest.id}/links/")
+        assert resp.status_code == 200
+        assert resp.data["share_links"] == []
+
+    def test_lists_links_of_latest_published_version(self, auth_client, user):
+        quest = Quest.objects.create(owner=user, title="Publiée")
+        version = QuestVersion.objects.create(
+            quest=quest, status="published", published_at=timezone.now()
+        )
+        child = Child.objects.create(parent=user, name="Léa")
+        create_share_link(quest_version=version, child=child, pin="555555")
+
+        resp = auth_client.get(f"/api/quests/{quest.id}/links/")
+        assert resp.status_code == 200
+        assert resp.data["share_links"] == [
+            {"child_id": str(child.id), "child_name": "Léa", "pin": "555555"}
+        ]
+
+    def test_non_owner_gets_404(self, other_client, user):
+        quest = Quest.objects.create(owner=user, title="Privée")
+        resp = other_client.get(f"/api/quests/{quest.id}/links/")
+        assert resp.status_code == 404

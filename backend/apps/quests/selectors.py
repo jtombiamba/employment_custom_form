@@ -31,6 +31,16 @@ def get_share_link(pin: str) -> QuestShareLink:
         raise NotFound("Quête introuvable.") from None
 
 
+def list_published_share_links(quest: Quest) -> list[QuestShareLink]:
+    """Return the share links of the quest's latest published version, if any."""
+    published = (
+        quest.versions.filter(status="published").order_by("-version_number").first()
+    )
+    if published is None:
+        return []
+    return list(published.share_links.select_related("child").order_by("created_at"))
+
+
 def get_active_playthrough(playthrough_id: uuid.UUID) -> Playthrough:
     """Return an in-progress playthrough or raise the matching API error."""
     try:

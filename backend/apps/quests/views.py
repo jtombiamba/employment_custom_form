@@ -28,6 +28,7 @@ from apps.quests.selectors import (
     get_report_attempts,
     get_report_challenges,
     get_report_playthroughs,
+    list_published_share_links,
 )
 from apps.quests.serializers import (
     ChallengeReorderSerializer,
@@ -155,6 +156,28 @@ class QuestReportView(APIView):
                     }
                     for p in playthroughs
                 ],
+            }
+        )
+
+
+class QuestShareLinksView(APIView):
+    """List the per-child share links of the quest's latest published version."""
+
+    permission_classes = (IsAuthenticated, IsQuestOwner)
+
+    def get(self, request: Request, id: uuid.UUID) -> Response:
+        quest = generics.get_object_or_404(Quest, id=id, owner_id=request.user.id)
+        links = list_published_share_links(quest)
+        return Response(
+            {
+                "share_links": [
+                    {
+                        "child_id": str(link.child_id),
+                        "child_name": link.child.name,
+                        "pin": link.pin,
+                    }
+                    for link in links
+                ]
             }
         )
 
