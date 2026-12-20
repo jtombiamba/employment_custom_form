@@ -41,6 +41,15 @@ def qwen_vision_client() -> OpenAI:
     return _clients["qwen_vision"]
 
 
+def qwen_embedding_client() -> OpenAI:
+    if "qwen_embedding" not in _clients:
+        _clients["qwen_embedding"] = OpenAI(
+            api_key=settings.QWEN_API_KEY,
+            base_url=settings.QWEN_EMBEDDING_BASE_URL,
+        )
+    return _clients["qwen_embedding"]
+
+
 def qwen_tts_client() -> OpenAI:
     if "qwen_tts" not in _clients:
         _clients["qwen_tts"] = OpenAI(

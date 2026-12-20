@@ -14,6 +14,7 @@ from openai._legacy_response import HttpxBinaryResponseContent
 
 from apps.quests.services.providers._clients import (
     qwen_client,
+    qwen_embedding_client,
     qwen_tts_client,
     qwen_vision_client,
 )
@@ -111,9 +112,15 @@ class QwenTextProvider:
 
 class QwenEmbeddingProvider:
     def __init__(self, client: Any = None) -> None:
-        self._client = client or qwen_client()
+        self._client = client or qwen_embedding_client()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        if not settings.QWEN_API_KEY:
+            raise EmbeddingError("QWEN_API_KEY n'est pas configuré.")
+        if not settings.QWEN_EMBEDDING_MODEL:
+            raise EmbeddingError("QWEN_EMBEDDING_MODEL n'est pas configuré.")
+        if not settings.QWEN_EMBEDDING_BASE_URL:
+            raise EmbeddingError("QWEN_EMBEDDING_BASE_URL n'est pas configuré.")
         start = time.monotonic()
         try:
             response = self._client.embeddings.create(

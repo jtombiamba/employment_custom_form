@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand
 
+from apps.curriculum.services.embedding import validate_embedding_config
 from apps.curriculum.services.ingest import ingest_source
 
 _SEED_FILE = Path(__file__).resolve().parent.parent.parent / "seed" / "sources.json"
@@ -20,6 +22,12 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        try:
+            validate_embedding_config()
+        except ImproperlyConfigured as exc:
+            self.stderr.write(self.style.ERROR(f"Configuration invalide : {exc}"))
+            return
+
         sources = _load_sources()
         selected = options.get("source")
         if selected:

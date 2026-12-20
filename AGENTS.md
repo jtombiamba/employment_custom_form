@@ -52,7 +52,10 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
   `AI_MOCK=True` forces `mock`.
 - Providers: `mock`, `qwen` (DashScope), `gemini` (OpenAI compatibility layer).
   `embedding` supports `mock` and `qwen` (`QWEN_EMBEDDING_MODEL`,
-  `text-embedding-v3` by default).
+  `qwen3.7-text-embedding` by default). Qwen embeddings go through a dedicated
+  Model Studio workspace endpoint (`QWEN_EMBEDDING_BASE_URL`,
+  `https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`),
+  not the text/vision gateway.
 - TTS has a Gemini provider that uses the **native** REST API
   (`x-goog-api-key`, `POST /v1beta/interactions`) — not the OpenAI compatibility
   layer. It defaults to `gemini-3.8-flash-lite-tts` with the French Extended

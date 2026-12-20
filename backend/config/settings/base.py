@@ -297,7 +297,10 @@ QWEN_BASE_URL = os.getenv(
     "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
 )
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-plus")
-QWEN_EMBEDDING_MODEL = os.getenv("QWEN_EMBEDDING_MODEL", "text-embedding-v3")
+QWEN_EMBEDDING_MODEL = os.getenv("QWEN_EMBEDDING_MODEL", "qwen3.7-text-embedding")
+# Embeddings are served on the Model Studio workspace endpoint (Singapore), not
+# the same gateway as text/vision. Override with your own workspace host.
+QWEN_EMBEDDING_BASE_URL = os.getenv("QWEN_EMBEDDING_BASE_URL", "")
 QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
 QWEN_TTS_BASE_URL = os.getenv(
     "QWEN_TTS_BASE_URL", "https://dashscope-intl.aliyuncs.com/api/v1"
