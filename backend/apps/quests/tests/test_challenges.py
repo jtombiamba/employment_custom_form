@@ -1,4 +1,5 @@
 import pytest
+from django.test import override_settings
 
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 
@@ -209,3 +210,21 @@ class TestChallengeCRUD:
             format="json",
         )
         assert resp.status_code == 404
+
+    @override_settings(QUESTS_MAX_CHALLENGES=2)
+    def test_create_rejected_when_limit_reached(self, auth_client, quest, version):
+        for _ in range(2):
+            resp = auth_client.post(
+                challenge_url(quest, version),
+                {"input_type": "number_pad"},
+                format="json",
+            )
+            assert resp.status_code == 201
+
+        resp = auth_client.post(
+            challenge_url(quest, version),
+            {"input_type": "number_pad"},
+            format="json",
+        )
+        assert resp.status_code == 400
+        assert "Nombre maximum de défis" in str(resp.data)

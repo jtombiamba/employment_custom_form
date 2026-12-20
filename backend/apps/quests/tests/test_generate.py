@@ -1,4 +1,5 @@
 import pytest
+from django.test import override_settings
 
 from apps.quests.services.providers.base import QuestGenerationError
 
@@ -34,14 +35,24 @@ class TestQuestGenerate:
             assert len(challenge["options"]) == 3
             assert challenge["recognition_mode"] == "option"
 
-    def test_generate_respects_count_limit(self, auth_client):
+    @override_settings(QUESTS_MAX_CHALLENGES=20)
+    def test_generate_respects_configured_count_limit(self, auth_client):
         resp = auth_client.post(
             "/api/quests/generate/",
-            {"grade": "CP", "subject": "mixed", "count": 15},
+            {"grade": "CP", "subject": "mixed", "count": 20},
             format="json",
         )
         assert resp.status_code == 200
-        assert len(resp.data["challenges"]) == 15
+        assert len(resp.data["challenges"]) == 20
+
+    @override_settings(QUESTS_MAX_CHALLENGES=20)
+    def test_generate_rejects_count_above_limit(self, auth_client):
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CP", "subject": "mixed", "count": 21},
+            format="json",
+        )
+        assert resp.status_code == 400
 
     def test_generate_rejects_invalid_count(self, auth_client):
         resp = auth_client.post(

@@ -2,7 +2,7 @@
 
 import uuid
 
-from django.db.models import Q, QuerySet, Sum, Value
+from django.db.models import Max, Q, QuerySet, Sum, Value
 from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound, PermissionDenied
 
@@ -66,6 +66,19 @@ def get_challenge(
 def count_previous_attempts(playthrough: Playthrough, challenge: Challenge) -> int:
     """Return how many attempts already exist for this challenge."""
     return Attempt.objects.filter(playthrough=playthrough, challenge=challenge).count()
+
+
+def count_challenges(quest_version) -> int:
+    """Return how many challenges a quest version currently holds."""
+    return Challenge.objects.filter(quest_version=quest_version).count()
+
+
+def get_next_challenge_order(quest_version) -> int:
+    """Return the next ``order_index`` to assign a challenge in ``quest_version``."""
+    max_order = Challenge.objects.filter(quest_version=quest_version).aggregate(
+        max_order=Max("order_index")
+    )["max_order"]
+    return (max_order or 0) + 1
 
 
 def get_report_challenges(quest: Quest) -> list[Challenge]:

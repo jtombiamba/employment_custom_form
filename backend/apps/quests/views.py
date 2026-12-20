@@ -1,6 +1,7 @@
 import uuid
 
-from django.db import models, transaction
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Prefetch, QuerySet
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -23,6 +24,8 @@ from apps.quests.pagination import QuestPagination
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
 from apps.quests.selectors import (
     challenges_with_tts_tokens,
+    count_challenges,
+    get_next_challenge_order,
     get_owned_playthrough,
     get_playthrough_attempts,
     get_playthrough_challenges,
@@ -373,10 +376,13 @@ class ChallengeListCreateView(generics.ListCreateAPIView):
             raise PermissionDenied(
                 "Seules les versions en brouillon peuvent être modifiées."
             )
-        max_order = Challenge.objects.filter(quest_version=version).aggregate(
-            max_order=models.Max("order_index")
-        )["max_order"]
-        serializer.save(quest_version=version, order_index=(max_order or 0) + 1)
+        if count_challenges(version) >= settings.QUESTS_MAX_CHALLENGES:
+            raise ValidationError(
+                f"Nombre maximum de défis atteint ({settings.QUESTS_MAX_CHALLENGES})."
+            )
+        serializer.save(
+            quest_version=version, order_index=get_next_challenge_order(version)
+        )
 
 
 class ChallengeDetailView(generics.RetrieveUpdateDestroyAPIView):

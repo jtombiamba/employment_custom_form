@@ -271,6 +271,10 @@ AI_EMBEDDING_PROVIDER = os.getenv("AI_EMBEDDING_PROVIDER", "")
 AI_RAG_ENABLED = os.getenv("AI_RAG_ENABLED", "True") == "True"
 AI_RAG_TOP_K = int(os.getenv("AI_RAG_TOP_K", "4"))
 
+# Hard cap on the number of challenges a single quest version may hold. Enforced
+# both when generating a batch via AI and when adding challenges manually.
+QUESTS_MAX_CHALLENGES = int(os.getenv("QUESTS_MAX_CHALLENGES", "20"))
+
 # Circuit breaker (per-capability, in-memory)
 AI_CIRCUIT_BREAKER_ENABLED = os.getenv("AI_CIRCUIT_BREAKER_ENABLED", "True") == "True"
 AI_CIRCUIT_BREAKER_FAILURE_THRESHOLD = int(

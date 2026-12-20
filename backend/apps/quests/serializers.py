@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
@@ -257,7 +258,15 @@ class QuestGenerateSerializer(serializers.Serializer):
         choices=["math", "reading", "mixed"], default="math"
     )
     topic = serializers.CharField(required=False, allow_blank=True, default="")
-    count = serializers.IntegerField(min_value=1, max_value=15, default=5)
+    count = serializers.IntegerField(min_value=1, default=5)
+
+    def validate_count(self, value: int) -> int:
+        if value > settings.QUESTS_MAX_CHALLENGES:
+            raise serializers.ValidationError(
+                f"Nombre maximum de défis par génération : "
+                f"{settings.QUESTS_MAX_CHALLENGES}."
+            )
+        return value
 
 
 class QuestPublishSerializer(serializers.Serializer):
