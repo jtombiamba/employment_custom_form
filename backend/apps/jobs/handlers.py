@@ -27,3 +27,8 @@ def get_handler(name: str) -> Callable[..., Any]:
         return _registry[name]
     except KeyError:
         raise LookupError(f"No job handler registered for {name!r}") from None
+
+
+def get_handler_optional(name: str) -> Callable[..., Any] | None:
+    """Return the handler registered for ``name``, or ``None`` when absent."""
+    return _registry.get(name)

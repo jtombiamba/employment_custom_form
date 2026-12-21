@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.jobs import service
 from apps.jobs.handlers import register
+from apps.jobs.models import Job
 from apps.jobs.tasks import execute_job
 
 
@@ -139,3 +140,33 @@ class TestJobLifecycle:
 
         with pytest.raises(IntegrityError):
             service.enqueue("test.echo.dedupe", {}, dedupe_key="invite:1")
+
+    def test_enqueue_once_creates_when_absent(self):
+        register("test.echo.once")(lambda **kwargs: None)
+        job = service.enqueue_once("test.echo.once", {}, dedupe_key="once:1")
+        assert job.status == "pending"
+
+    def test_enqueue_once_returns_existing_job(self):
+        register("test.echo.once.dup")(lambda **kwargs: None)
+        first = service.enqueue_once("test.echo.once.dup", {}, dedupe_key="once:2")
+        second = service.enqueue_once("test.echo.once.dup", {}, dedupe_key="once:2")
+        assert second.id == first.id
+        assert Job.objects.filter(dedupe_key="once:2").count() == 1
+
+    def test_dead_letter_runs_terminal_callback(self):
+        calls = []
+
+        def boom(**kwargs):
+            raise ValueError("boom")
+
+        register("test.boom.terminal")(boom)
+        register("test.boom.terminal__dead")(lambda **kwargs: calls.append(kwargs))
+
+        job = service.enqueue(
+            "test.boom.terminal", {"challenge_id": "c1"}, max_attempts=1
+        )
+        service.run_job(job.id)
+
+        job.refresh_from_db()
+        assert job.status == "dead"
+        assert calls == [{"challenge_id": "c1"}]

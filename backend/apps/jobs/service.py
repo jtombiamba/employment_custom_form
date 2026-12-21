@@ -6,9 +6,10 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.jobs.handlers import get_handler
+from apps.jobs.handlers import get_handler, get_handler_optional
 from apps.jobs.models import Job
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,32 @@ def enqueue(
         max_attempts=max_attempts,
         run_at=run_at or timezone.now(),
     )
+
+
+def enqueue_once(
+    name: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    dedupe_key: str,
+    max_attempts: int = 5,
+    run_at: datetime | None = None,
+) -> Job:
+    """Enqueue a job, returning the existing row when ``dedupe_key`` already exists.
+
+    Races (two callers enqueueing the same ``dedupe_key`` concurrently) collapse
+    to a single job thanks to the unique constraint.
+    """
+    try:
+        with transaction.atomic():
+            return enqueue(
+                name,
+                payload,
+                dedupe_key=dedupe_key,
+                max_attempts=max_attempts,
+                run_at=run_at,
+            )
+    except IntegrityError:
+        return Job.objects.get(dedupe_key=dedupe_key)
 
 
 def backoff_delay(attempts: int) -> float:
@@ -108,6 +135,26 @@ def _mark_failure(job: Job, exc: Exception) -> None:
         job.status = "pending"
         job.run_at = timezone.now() + timedelta(seconds=_retry_delay(job, exc))
     job.save(update_fields=["attempts", "last_error", "status", "run_at", "updated_at"])
+    if job.status == "dead":
+        _run_terminal_callback(job)
+
+
+def _run_terminal_callback(job: Job) -> None:
+    """Invoke the optional ``{name}__dead`` callback when a job is dead-lettered.
+
+    Lets owners react to a permanently failed job (e.g. mark a dependent record
+    failed and fan out a notification) without the jobs app knowing about them.
+    """
+    terminal_name = f"{job.name}__dead"
+    handler = get_handler_optional(terminal_name)
+    if handler is None:
+        return
+    try:
+        handler(**job.payload)
+    except Exception:
+        logger.exception(
+            "Terminal callback failed job_id=%s name=%s", job.id, terminal_name
+        )
 
 
 def _retry_delay(job: Job, exc: Exception) -> float:
