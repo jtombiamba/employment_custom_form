@@ -26,6 +26,7 @@ from apps.quests.services.providers.base import (
     TTSSynthesisError,
     build_text_user_prompt,
 )
+from apps.quests.services.providers.tracing import ai_call
 from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import RecognitionResult
 
@@ -75,39 +76,45 @@ class QwenTextProvider:
         user_prompt = build_text_user_prompt(count, topic, context)
         start = time.monotonic()
 
-        try:
-            response = self._client.chat.completions.create(
-                model=settings.QWEN_MODEL,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                response_format={"type": "json_object"},
+        with ai_call(
+            provider="qwen", capability="text", model=settings.QWEN_MODEL
+        ) as span:
+            try:
+                response = self._client.chat.completions.create(
+                    model=settings.QWEN_MODEL,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    response_format={"type": "json_object"},
+                )
+            except openai.OpenAIError as exc:
+                _log_api_error("qwen", "text", exc)
+                raise QuestGenerationError(
+                    f"Qwen API error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            usage = getattr(response, "usage", None)
+            prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
+            completion_tokens = getattr(usage, "completion_tokens", 0) or 0
+            span.set_attribute("ai.prompt_tokens", prompt_tokens)
+            span.set_attribute("ai.completion_tokens", completion_tokens)
+            logger.info(
+                "AI text call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+                settings.QWEN_MODEL,
+                duration_ms,
+                prompt_tokens,
+                completion_tokens,
             )
-        except openai.OpenAIError as exc:
-            _log_api_error("qwen", "text", exc)
-            raise QuestGenerationError(
-                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
-            ) from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        usage = getattr(response, "usage", None)
-        prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
-        completion_tokens = getattr(usage, "completion_tokens", 0) or 0
-        logger.info(
-            "AI text call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-            settings.QWEN_MODEL,
-            duration_ms,
-            prompt_tokens,
-            completion_tokens,
-        )
-        content = response.choices[0].message.content
-        return GenerationResult(
-            challenges=json.loads(content)["challenges"],
-            usage=Usage(
-                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
-            ),
-            provider="qwen",
-        )
+            content = response.choices[0].message.content
+            return GenerationResult(
+                challenges=json.loads(content)["challenges"],
+                usage=Usage(
+                    prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+                ),
+                provider="qwen",
+            )
 
 
 class QwenEmbeddingProvider:
@@ -122,25 +129,33 @@ class QwenEmbeddingProvider:
         if not settings.QWEN_EMBEDDING_BASE_URL:
             raise EmbeddingError("QWEN_EMBEDDING_BASE_URL n'est pas configuré.")
         start = time.monotonic()
-        try:
-            response = self._client.embeddings.create(
-                model=settings.QWEN_EMBEDDING_MODEL, input=texts
+        with ai_call(
+            provider="qwen",
+            capability="embedding",
+            model=settings.QWEN_EMBEDDING_MODEL,
+        ) as span:
+            try:
+                response = self._client.embeddings.create(
+                    model=settings.QWEN_EMBEDDING_MODEL, input=texts
+                )
+            except openai.OpenAIError as exc:
+                _log_api_error("qwen", "embedding", exc)
+                raise EmbeddingError(
+                    f"Qwen API error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            vectors = [item.embedding for item in response.data]
+            span.set_attribute("ai.texts", len(texts))
+            span.set_attribute("ai.dims", len(vectors[0]) if vectors else 0)
+            logger.info(
+                "AI embedding call model=%s provider=qwen duration_ms=%.0f texts=%s dims=%s",
+                settings.QWEN_EMBEDDING_MODEL,
+                duration_ms,
+                len(texts),
+                len(vectors[0]) if vectors else 0,
             )
-        except openai.OpenAIError as exc:
-            _log_api_error("qwen", "embedding", exc)
-            raise EmbeddingError(
-                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
-            ) from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        vectors = [item.embedding for item in response.data]
-        logger.info(
-            "AI embedding call model=%s provider=qwen duration_ms=%.0f texts=%s dims=%s",
-            settings.QWEN_EMBEDDING_MODEL,
-            duration_ms,
-            len(texts),
-            len(vectors[0]) if vectors else 0,
-        )
-        return vectors
+            return vectors
 
 
 class QwenVisionProvider:
@@ -154,43 +169,53 @@ class QwenVisionProvider:
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()
 
-        try:
-            response = self._client.chat.completions.create(
-                model=settings.QWEN_VL_MODEL,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt},
-                            {
-                                "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:image/png;base64,{image_b64}"
+        with ai_call(
+            provider="qwen", capability="vision", model=settings.QWEN_VL_MODEL
+        ) as span:
+            try:
+                response = self._client.chat.completions.create(
+                    model=settings.QWEN_VL_MODEL,
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": prompt},
+                                {
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:image/png;base64,{image_b64}"
+                                    },
                                 },
-                            },
-                        ],
-                    }
-                ],
+                            ],
+                        }
+                    ],
+                )
+            except openai.OpenAIError as exc:
+                _log_api_error("qwen", "vision", exc)
+                raise HandwritingRecognitionError(
+                    f"Qwen API error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            usage = getattr(response, "usage", None)
+            span.set_attribute(
+                "ai.prompt_tokens", getattr(usage, "prompt_tokens", None)
             )
-        except openai.OpenAIError as exc:
-            _log_api_error("qwen", "vision", exc)
-            raise HandwritingRecognitionError(
-                f"Qwen API error: {exc}", status_code=getattr(exc, "status_code", None)
-            ) from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        usage = getattr(response, "usage", None)
-        logger.info(
-            "AI vision call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-            settings.QWEN_VL_MODEL,
-            duration_ms,
-            getattr(usage, "prompt_tokens", None),
-            getattr(usage, "completion_tokens", None),
-        )
-        transcribed = response.choices[0].message.content.strip()
-        return {
-            "transcribed_text": transcribed,
-            "confidence": 1.0,
-        }
+            span.set_attribute(
+                "ai.completion_tokens", getattr(usage, "completion_tokens", None)
+            )
+            logger.info(
+                "AI vision call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+                settings.QWEN_VL_MODEL,
+                duration_ms,
+                getattr(usage, "prompt_tokens", None),
+                getattr(usage, "completion_tokens", None),
+            )
+            transcribed = response.choices[0].message.content.strip()
+            return {
+                "transcribed_text": transcribed,
+                "confidence": 1.0,
+            }
 
 
 def _download_audio(url: str) -> bytes:
@@ -216,54 +241,58 @@ class QwenTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
-        attempt = 0
-        while True:
-            attempt += 1
-            try:
-                response = self._client.post(
-                    "/services/aigc/multimodal-generation/generation",
-                    body={
-                        "model": settings.QWEN_TTS_MODEL,
-                        "input": {
-                            "text": text,
-                            "voice": settings.QWEN_TTS_VOICE,
-                            "language_type": settings.QWEN_TTS_LANGUAGE,
+        with ai_call(
+            provider="qwen", capability="tts", model=settings.QWEN_TTS_MODEL
+        ) as span:
+            attempt = 0
+            while True:
+                attempt += 1
+                try:
+                    response = self._client.post(
+                        "/services/aigc/multimodal-generation/generation",
+                        body={
+                            "model": settings.QWEN_TTS_MODEL,
+                            "input": {
+                                "text": text,
+                                "voice": settings.QWEN_TTS_VOICE,
+                                "language_type": settings.QWEN_TTS_LANGUAGE,
+                            },
+                            "parameters": {"rate": settings.QWEN_TTS_RATE},
                         },
-                        "parameters": {"rate": settings.QWEN_TTS_RATE},
-                    },
-                    cast_to=HttpxBinaryResponseContent,
-                )
-                data = response.json()
-                audio_url = data["output"]["audio"]["url"]
-                audio = self._downloader(audio_url)
-                break
-            except openai.OpenAIError as exc:
-                if _is_transient_invalid_voice(exc) and attempt < _TTS_MAX_ATTEMPTS:
-                    delay = _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
-                    logger.warning(
-                        "AI tts transient invalid-voice error provider=qwen "
-                        "attempt=%d retry_in=%.2fs",
-                        attempt,
-                        delay,
+                        cast_to=HttpxBinaryResponseContent,
                     )
-                    time.sleep(delay)
-                    continue
-                _log_api_error("qwen", "tts", exc)
-                raise TTSSynthesisError(
-                    f"Qwen TTS error: {exc}",
-                    status_code=getattr(exc, "status_code", None),
-                ) from exc
-            except Exception as exc:
-                logger.exception(
-                    "AI tts unexpected error provider=qwen type=%s",
-                    type(exc).__name__,
-                )
-                raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        logger.info(
-            "AI tts call model=%s provider=qwen duration_ms=%.0f audio_bytes=%s",
-            settings.QWEN_TTS_MODEL,
-            duration_ms,
-            len(audio),
-        )
-        return audio
+                    data = response.json()
+                    audio_url = data["output"]["audio"]["url"]
+                    audio = self._downloader(audio_url)
+                    break
+                except openai.OpenAIError as exc:
+                    if _is_transient_invalid_voice(exc) and attempt < _TTS_MAX_ATTEMPTS:
+                        delay = _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
+                        logger.warning(
+                            "AI tts transient invalid-voice error provider=qwen "
+                            "attempt=%d retry_in=%.2fs",
+                            attempt,
+                            delay,
+                        )
+                        time.sleep(delay)
+                        continue
+                    _log_api_error("qwen", "tts", exc)
+                    raise TTSSynthesisError(
+                        f"Qwen TTS error: {exc}",
+                        status_code=getattr(exc, "status_code", None),
+                    ) from exc
+                except Exception as exc:
+                    logger.exception(
+                        "AI tts unexpected error provider=qwen type=%s",
+                        type(exc).__name__,
+                    )
+                    raise TTSSynthesisError(f"Qwen TTS error: {exc}") from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            span.set_attribute("ai.audio_bytes", len(audio))
+            logger.info(
+                "AI tts call model=%s provider=qwen duration_ms=%.0f audio_bytes=%s",
+                settings.QWEN_TTS_MODEL,
+                duration_ms,
+                len(audio),
+            )
+            return audio

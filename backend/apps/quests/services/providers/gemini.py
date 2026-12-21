@@ -26,6 +26,7 @@ from apps.quests.services.providers.base import (
     TTSSynthesisError,
     build_text_user_prompt,
 )
+from apps.quests.services.providers.tracing import ai_call
 from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import RecognitionResult
 
@@ -112,40 +113,45 @@ class GeminiTextProvider:
         user_prompt = build_text_user_prompt(count, topic, context)
         start = time.monotonic()
 
-        try:
-            response = self._client.chat.completions.create(
-                model=settings.GEMINI_MODEL,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                response_format={"type": "json_object"},
+        with ai_call(
+            provider="gemini", capability="text", model=settings.GEMINI_MODEL
+        ) as span:
+            try:
+                response = self._client.chat.completions.create(
+                    model=settings.GEMINI_MODEL,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    response_format={"type": "json_object"},
+                )
+            except openai.OpenAIError as exc:
+                _log_api_error("gemini", "text", exc)
+                raise QuestGenerationError(
+                    f"Gemini API error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            usage = getattr(response, "usage", None)
+            prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
+            completion_tokens = getattr(usage, "completion_tokens", 0) or 0
+            span.set_attribute("ai.prompt_tokens", prompt_tokens)
+            span.set_attribute("ai.completion_tokens", completion_tokens)
+            logger.info(
+                "AI text call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+                settings.GEMINI_MODEL,
+                duration_ms,
+                prompt_tokens,
+                completion_tokens,
             )
-        except openai.OpenAIError as exc:
-            _log_api_error("gemini", "text", exc)
-            raise QuestGenerationError(
-                f"Gemini API error: {exc}",
-                status_code=getattr(exc, "status_code", None),
-            ) from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        usage = getattr(response, "usage", None)
-        prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
-        completion_tokens = getattr(usage, "completion_tokens", 0) or 0
-        logger.info(
-            "AI text call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-            settings.GEMINI_MODEL,
-            duration_ms,
-            prompt_tokens,
-            completion_tokens,
-        )
-        content = response.choices[0].message.content
-        return GenerationResult(
-            challenges=_parse_challenges(content),
-            usage=Usage(
-                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
-            ),
-            provider="gemini",
-        )
+            content = response.choices[0].message.content
+            return GenerationResult(
+                challenges=_parse_challenges(content),
+                usage=Usage(
+                    prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+                ),
+                provider="gemini",
+            )
 
 
 class GeminiVisionProvider:
@@ -159,44 +165,53 @@ class GeminiVisionProvider:
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()
 
-        try:
-            response = self._client.chat.completions.create(
-                model=settings.GEMINI_VL_MODEL,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:image/png;base64,{image_b64}"
+        with ai_call(
+            provider="gemini", capability="vision", model=settings.GEMINI_VL_MODEL
+        ) as span:
+            try:
+                response = self._client.chat.completions.create(
+                    model=settings.GEMINI_VL_MODEL,
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:image/png;base64,{image_b64}"
+                                    },
                                 },
-                            },
-                            {"type": "text", "text": prompt},
-                        ],
-                    }
-                ],
+                                {"type": "text", "text": prompt},
+                            ],
+                        }
+                    ],
+                )
+            except openai.OpenAIError as exc:
+                _log_api_error("gemini", "vision", exc)
+                raise HandwritingRecognitionError(
+                    f"Gemini API error: {exc}",
+                    status_code=getattr(exc, "status_code", None),
+                ) from exc
+            duration_ms = (time.monotonic() - start) * 1000
+            usage = getattr(response, "usage", None)
+            span.set_attribute(
+                "ai.prompt_tokens", getattr(usage, "prompt_tokens", None)
             )
-        except openai.OpenAIError as exc:
-            _log_api_error("gemini", "vision", exc)
-            raise HandwritingRecognitionError(
-                f"Gemini API error: {exc}",
-                status_code=getattr(exc, "status_code", None),
-            ) from exc
-        duration_ms = (time.monotonic() - start) * 1000
-        usage = getattr(response, "usage", None)
-        logger.info(
-            "AI vision call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-            settings.GEMINI_VL_MODEL,
-            duration_ms,
-            getattr(usage, "prompt_tokens", None),
-            getattr(usage, "completion_tokens", None),
-        )
-        transcribed = response.choices[0].message.content.strip()
-        return {
-            "transcribed_text": transcribed,
-            "confidence": 1.0,
-        }
+            span.set_attribute(
+                "ai.completion_tokens", getattr(usage, "completion_tokens", None)
+            )
+            logger.info(
+                "AI vision call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
+                settings.GEMINI_VL_MODEL,
+                duration_ms,
+                getattr(usage, "prompt_tokens", None),
+                getattr(usage, "completion_tokens", None),
+            )
+            transcribed = response.choices[0].message.content.strip()
+            return {
+                "transcribed_text": transcribed,
+                "confidence": 1.0,
+            }
 
 
 _GEMINI_TTS_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
@@ -297,76 +312,83 @@ class GeminiTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
-        attempt = 0
-        while True:
-            attempt += 1
-            try:
-                response = self._client.post(
-                    f"{settings.GEMINI_BASE_URL}/interactions",
-                    headers={
-                        "x-goog-api-key": settings.GEMINI_API_KEY,
-                        "Content-Type": "application/json",
-                    },
-                    json=_build_gemini_tts_payload(text),
-                )
-                response.raise_for_status()
-                data = response.json()
-                break
-            except httpx.HTTPStatusError as exc:
-                status_code = exc.response.status_code
-                if _is_transient_status(status_code) and attempt < _TTS_MAX_ATTEMPTS:
-                    delay = _retry_delay(attempt, exc.response)
-                    logger.warning(
-                        "AI tts transient error provider=gemini status_code=%s "
-                        "attempt=%d retry_in=%.2fs",
+        with ai_call(
+            provider="gemini", capability="tts", model=settings.GEMINI_TTS_MODEL
+        ) as span:
+            attempt = 0
+            while True:
+                attempt += 1
+                try:
+                    response = self._client.post(
+                        f"{settings.GEMINI_BASE_URL}/interactions",
+                        headers={
+                            "x-goog-api-key": settings.GEMINI_API_KEY,
+                            "Content-Type": "application/json",
+                        },
+                        json=_build_gemini_tts_payload(text),
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    break
+                except httpx.HTTPStatusError as exc:
+                    status_code = exc.response.status_code
+                    if (
+                        _is_transient_status(status_code)
+                        and attempt < _TTS_MAX_ATTEMPTS
+                    ):
+                        delay = _retry_delay(attempt, exc.response)
+                        logger.warning(
+                            "AI tts transient error provider=gemini status_code=%s "
+                            "attempt=%d retry_in=%.2fs",
+                            status_code,
+                            attempt,
+                            delay,
+                        )
+                        time.sleep(delay)
+                        continue
+                    logger.error(
+                        "AI API HTTP error provider=gemini capability=tts status_code=%s message=%s",
                         status_code,
-                        attempt,
-                        delay,
+                        exc,
                     )
-                    time.sleep(delay)
-                    continue
-                logger.error(
-                    "AI API HTTP error provider=gemini capability=tts status_code=%s message=%s",
-                    status_code,
-                    exc,
-                )
-                raise TTSSynthesisError(
-                    f"Gemini TTS error (status {status_code}): {exc}",
-                    status_code=status_code,
-                ) from exc
-            except httpx.HTTPError as exc:
-                if attempt < _TTS_MAX_ATTEMPTS:
-                    delay = _retry_delay(attempt)
-                    logger.warning(
-                        "AI tts transient error provider=gemini type=%s "
-                        "attempt=%d retry_in=%.2fs",
+                    raise TTSSynthesisError(
+                        f"Gemini TTS error (status {status_code}): {exc}",
+                        status_code=status_code,
+                    ) from exc
+                except httpx.HTTPError as exc:
+                    if attempt < _TTS_MAX_ATTEMPTS:
+                        delay = _retry_delay(attempt)
+                        logger.warning(
+                            "AI tts transient error provider=gemini type=%s "
+                            "attempt=%d retry_in=%.2fs",
+                            type(exc).__name__,
+                            attempt,
+                            delay,
+                        )
+                        time.sleep(delay)
+                        continue
+                    logger.error(
+                        "AI API HTTP error provider=gemini capability=tts type=%s message=%s",
                         type(exc).__name__,
-                        attempt,
-                        delay,
+                        exc,
                     )
-                    time.sleep(delay)
-                    continue
-                logger.error(
-                    "AI API HTTP error provider=gemini capability=tts type=%s message=%s",
-                    type(exc).__name__,
-                    exc,
-                )
-                raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
-            except Exception as exc:
-                logger.exception(
-                    "AI tts unexpected error provider=gemini type=%s",
-                    type(exc).__name__,
-                )
-                raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+                    raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
+                except Exception as exc:
+                    logger.exception(
+                        "AI tts unexpected error provider=gemini type=%s",
+                        type(exc).__name__,
+                    )
+                    raise TTSSynthesisError(f"Gemini TTS error: {exc}") from exc
 
-        audio, sample_rate, channels = _extract_gemini_audio(data)
-        if not audio.startswith(b"RIFF"):
-            audio = _pcm_to_wav(audio, sample_rate, channels)
-        duration_ms = (time.monotonic() - start) * 1000
-        logger.info(
-            "AI tts call model=%s provider=gemini duration_ms=%.0f audio_bytes=%s",
-            settings.GEMINI_TTS_MODEL,
-            duration_ms,
-            len(audio),
-        )
-        return audio
+            audio, sample_rate, channels = _extract_gemini_audio(data)
+            if not audio.startswith(b"RIFF"):
+                audio = _pcm_to_wav(audio, sample_rate, channels)
+            duration_ms = (time.monotonic() - start) * 1000
+            span.set_attribute("ai.audio_bytes", len(audio))
+            logger.info(
+                "AI tts call model=%s provider=gemini duration_ms=%.0f audio_bytes=%s",
+                settings.GEMINI_TTS_MODEL,
+                duration_ms,
+                len(audio),
+            )
+            return audio
