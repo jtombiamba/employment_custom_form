@@ -21,6 +21,10 @@ CELERY_TASK_EAGER_PROPAGATES = True
 # Never hit real AI providers in tests; keep the mock provider deterministic
 AI_MOCK = True
 
+# Rate limiting is disabled in tests so synthesis never touches Redis; the
+# limiter is exercised directly in test_ratelimit.py / test_tts.py.
+TTS_RATE_LIMIT_ENABLED = False
+
 # Use local filesystem storage in tests (no RustFS needed)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

@@ -84,6 +84,18 @@ class TTSUnavailable(TTSSynthesisError):
     """Raised when TTS is not configured (mock) and should be skipped, not retried."""
 
 
+class TTSRateLimited(TTSSynthesisError):
+    """Raised when the rate limiter defers synthesis to a later window.
+
+    ``retry_after`` (seconds) is honored by the durable job system so the job is
+    rescheduled to the next quota window instead of retrying immediately.
+    """
+
+    def __init__(self, message: str, *, retry_after: float) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 class CircuitOpenError(AIProviderError):
     """Raised when the circuit breaker is open and the provider call is skipped."""
 

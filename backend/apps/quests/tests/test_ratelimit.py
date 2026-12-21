@@ -117,22 +117,26 @@ class TestGetTtsRateLimiter:
     def test_returns_none_when_disabled(self):
         assert ratelimit.get_tts_rate_limiter("qwen") is None
 
-    @override_settings(TTS_RATE_LIMIT_BACKEND="memory")
+    @override_settings(TTS_RATE_LIMIT_ENABLED=True, TTS_RATE_LIMIT_BACKEND="memory")
     def test_returns_memory_limiter_for_qwen(self):
         limiter = ratelimit.get_tts_rate_limiter("qwen")
         assert isinstance(limiter, MemoryRateLimiter)
         assert limiter._capacity == 180
 
-    @override_settings(TTS_RATE_LIMIT_BACKEND="memory")
+    @override_settings(TTS_RATE_LIMIT_ENABLED=True, TTS_RATE_LIMIT_BACKEND="memory")
     def test_returns_memory_limiter_for_gemini(self):
         limiter = ratelimit.get_tts_rate_limiter("gemini")
         assert isinstance(limiter, MemoryRateLimiter)
         assert limiter._capacity == 100
 
-    @override_settings(TTS_RATE_LIMIT_BACKEND="memory", TTS_QWEN_RATE_LIMIT=0)
+    @override_settings(
+        TTS_RATE_LIMIT_ENABLED=True,
+        TTS_RATE_LIMIT_BACKEND="memory",
+        TTS_QWEN_RATE_LIMIT=0,
+    )
     def test_returns_none_when_provider_limit_is_zero(self):
         assert ratelimit.get_tts_rate_limiter("qwen") is None
 
-    @override_settings(TTS_RATE_LIMIT_BACKEND="memory")
+    @override_settings(TTS_RATE_LIMIT_ENABLED=True, TTS_RATE_LIMIT_BACKEND="memory")
     def test_returns_none_for_unknown_provider(self):
         assert ratelimit.get_tts_rate_limiter("mock") is None

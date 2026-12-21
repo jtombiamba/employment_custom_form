@@ -44,6 +44,25 @@ class TestJobLifecycle:
         assert job.run_at > timezone.now()
         assert "boom" in job.last_error
 
+    def test_run_job_honors_exception_retry_after(self):
+        class RateLimited(Exception):
+            retry_after = 123.0
+
+        def boom(**kwargs):
+            raise RateLimited("quota exhausted")
+
+        register("test.boom.retry_after")(boom)
+        job = service.enqueue("test.boom.retry_after", {})
+
+        service.run_job(job.id)
+
+        job.refresh_from_db()
+        assert job.status == "pending"
+        assert job.attempts == 1
+        assert (job.run_at - timezone.now()).total_seconds() == pytest.approx(
+            123.0, abs=2
+        )
+
     def test_run_job_dead_letters_after_max_attempts(self):
         def boom(**kwargs):
             raise ValueError("boom")

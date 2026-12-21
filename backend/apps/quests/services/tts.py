@@ -8,10 +8,12 @@ from django.conf import settings
 from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import (
     CircuitOpenError,
+    TTSRateLimited,
     TTSSynthesisError,
     TTSUnavailable,
 )
 from apps.quests.services.providers.breaker import get_breaker
+from apps.quests.services.providers.ratelimit import get_tts_rate_limiter
 from apps.quests.services.transcoding import wav_to_mp3
 from apps.quests.services.usage import Usage, tts_usage
 
@@ -25,6 +27,35 @@ def tts_available() -> bool:
     return provider_name("tts") != "mock"
 
 
+def _throttle(provider: str) -> None:
+    """Apply provider backpressure before synthesis.
+
+    Sleeps through brief throttles and defers (via :class:`TTSRateLimited`) when
+    the wait would exceed ``TTS_RATE_LIMIT_MAX_SLEEP_SECONDS`` so the durable
+    job is rescheduled rather than a worker being blocked.
+    """
+    limiter = get_tts_rate_limiter(provider)
+    if limiter is None:
+        return
+    decision = limiter.acquire(provider)
+    if decision.allowed:
+        return
+    if decision.retry_after <= settings.TTS_RATE_LIMIT_MAX_SLEEP_SECONDS:
+        logger.info(
+            "AI tts rate limited provider=%s retry_after=%.2f (sleeping)",
+            provider,
+            decision.retry_after,
+        )
+        time.sleep(decision.retry_after)
+        return
+    logger.warning(
+        "AI tts rate limited provider=%s retry_after=%.2f (deferring)",
+        provider,
+        decision.retry_after,
+    )
+    raise TTSRateLimited("TTS rate limit reached", retry_after=decision.retry_after)
+
+
 def synthesize(text: str) -> tuple[bytes, Usage]:
     """Synthesize ``text`` and return ``(audio_bytes, usage)``."""
     provider = provider_name("tts")
@@ -36,6 +67,7 @@ def synthesize(text: str) -> tuple[bytes, Usage]:
         )
         raise TTSUnavailable("TTS indisponible (mode mock)")
     logger.info("AI tts request provider=%s text_length=%s", provider, len(text))
+    _throttle(provider)
     start = time.monotonic()
     try:
         breaker = get_breaker("tts", provider)

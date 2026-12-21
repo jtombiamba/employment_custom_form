@@ -106,5 +106,18 @@ def _mark_failure(job: Job, exc: Exception) -> None:
         job.status = "dead"
     else:
         job.status = "pending"
-        job.run_at = timezone.now() + timedelta(seconds=backoff_delay(job.attempts))
+        job.run_at = timezone.now() + timedelta(seconds=_retry_delay(job, exc))
     job.save(update_fields=["attempts", "last_error", "status", "run_at", "updated_at"])
+
+
+def _retry_delay(job: Job, exc: Exception) -> float:
+    """Delay before the next attempt.
+
+    Honors an explicit ``retry_after`` (seconds) on the exception — e.g. a
+    rate-limit response that reschedules to the next quota window — falling back
+    to exponential backoff with jitter.
+    """
+    retry_after = getattr(exc, "retry_after", None)
+    if retry_after is not None:
+        return float(retry_after)
+    return backoff_delay(job.attempts)
