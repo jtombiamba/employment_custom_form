@@ -2,7 +2,7 @@
 
 import uuid
 
-from django.db.models import Max, Q, QuerySet, Sum, Value
+from django.db.models import Count, Max, Q, QuerySet, Sum, Value
 from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound, PermissionDenied
 
@@ -12,6 +12,7 @@ from apps.quests.models import (
     Playthrough,
     Quest,
     QuestShareLink,
+    QuestVersion,
     TokenUsage,
 )
 
@@ -164,3 +165,37 @@ def challenges_with_tts_tokens() -> QuerySet[Challenge]:
             Value(0),
         )
     )
+
+
+def get_challenge_for_audio(challenge_id) -> Challenge:
+    """Return a challenge with its version/quest (for TTS narration jobs)."""
+    return Challenge.objects.select_related("quest_version__quest").get(id=challenge_id)
+
+
+def version_has_pending_audio(version_id) -> bool:
+    """Return True when any challenge of ``version_id`` still awaits its audio."""
+    return Challenge.objects.filter(
+        quest_version_id=version_id, audio_status="pending"
+    ).exists()
+
+
+def get_audio_status_counts(version_id) -> dict[str, int]:
+    """Return per-status audio counts for a version, plus the total."""
+    rows = (
+        Challenge.objects.filter(quest_version_id=version_id)
+        .values("audio_status")
+        .annotate(n=Count("id"))
+    )
+    counts = {row["audio_status"]: row["n"] for row in rows}
+    return {
+        "pending": counts.get("pending", 0),
+        "ready": counts.get("ready", 0),
+        "skipped": counts.get("skipped", 0),
+        "failed": counts.get("failed", 0),
+        "total": sum(counts.values()),
+    }
+
+
+def get_quest_version_for_notify(version_id) -> QuestVersion:
+    """Return a version with its quest owner (for completion notifications)."""
+    return QuestVersion.objects.select_related("quest__owner").get(id=version_id)

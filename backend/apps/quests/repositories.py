@@ -94,3 +94,23 @@ def mark_quest_published(quest_id, published_at=None) -> int:
     return Quest.objects.filter(id=quest_id).update(
         status="published", published_at=published_at or timezone.now()
     )
+
+
+def update_challenge_audio(
+    challenge_id,
+    *,
+    audio_url: str | None = None,
+    hint_audio_url: str | None = None,
+    audio_status: str | None = None,
+) -> int:
+    """Persist audio fields for a challenge; only non-``None`` values are set."""
+    updates = {}
+    if audio_url is not None:
+        updates["audio_url"] = audio_url
+    if hint_audio_url is not None:
+        updates["hint_audio_url"] = hint_audio_url
+    if audio_status is not None:
+        updates["audio_status"] = audio_status
+    if not updates:
+        return 0
+    return Challenge.objects.filter(id=challenge_id).update(**updates)

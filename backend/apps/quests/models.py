@@ -147,6 +147,13 @@ class Challenge(UUIDMixin, TimestampMixin):
         ("option", "Option"),
     )
 
+    AUDIO_STATUS_CHOICES = (
+        ("pending", "En attente"),
+        ("ready", "Prêt"),
+        ("skipped", "Ignoré"),
+        ("failed", "Échoué"),
+    )
+
     quest_version = models.ForeignKey(
         QuestVersion,
         on_delete=models.CASCADE,
@@ -162,6 +169,9 @@ class Challenge(UUIDMixin, TimestampMixin):
     display_text = models.TextField(blank=True, default="")
     spoken_text = models.TextField(blank=True, default="")
     audio_url = models.CharField(max_length=255, blank=True, default="")
+    audio_status = models.CharField(
+        max_length=10, choices=AUDIO_STATUS_CHOICES, default="pending"
+    )
     hint_text = models.TextField(blank=True, default="")
     hint_audio_url = models.CharField(max_length=255, blank=True, default="")
     show_letter_boxes = models.BooleanField(default=False)
