@@ -77,6 +77,23 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
 Add a new provider by subclassing the Protocols in `providers/base.py` and
 registering it in `providers/__init__.py`.
 
+## Tracing & logging
+
+- Correlation IDs come from `django-guid` (`X-Request-ID` header → `correlation_id`
+  log field) and propagate into Celery workers via `CeleryIntegration`
+  (`config/settings/base.py`), including the durable-job dispatch chain
+  (`run_due_jobs` → `execute_job` → handler).
+- OpenTelemetry is opt-in: `config/tracing.py` only enables the SDK and
+  instruments Django/Celery when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. WSGI/ASGI
+  use service name `kids-learning-game`; the Celery worker uses
+  `kids-learning-game-worker`. Spans export OTLP/HTTP to Tempo.
+- Each AI provider call is wrapped by `ai_call`
+  (`apps/quests/services/providers/tracing.py`), emitting an `ai.<capability>.call`
+  span with `ai.provider`, `ai.capability`, `ai.model`, `correlation_id`,
+  duration, tokens, and error status.
+- Local observability stack: `infra/docker-compose.observability.yml` (Tempo,
+  Loki, Promtail, Grafana on http://localhost:3001). See `infra/README.md`.
+
 ## RAG / curriculum
 
 Quest generation is retrieval-augmented: the `apps/curriculum` app stores the

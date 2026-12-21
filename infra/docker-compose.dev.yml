@@ -55,6 +55,9 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     env_file: .env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
     depends_on:
       db:
         condition: service_healthy
@@ -80,6 +83,9 @@ services:
       dockerfile: Dockerfile
     command: celery -A config worker -l debug
     env_file: .env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
     depends_on:
       - db
       - redis

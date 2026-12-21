@@ -74,5 +74,7 @@ def test_correlation_id_returns_current_guid(monkeypatch):
 def test_service_name_default_and_override(monkeypatch):
     monkeypatch.delenv(tracing._SERVICE_ENV, raising=False)
     assert tracing.service_name("fallback") == "fallback"
+    monkeypatch.setenv(tracing._SERVICE_ENV, "")
+    assert tracing.service_name("fallback") == "fallback"
     monkeypatch.setenv(tracing._SERVICE_ENV, "explicit")
     assert tracing.service_name("fallback") == "explicit"

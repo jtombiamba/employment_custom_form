@@ -36,7 +36,7 @@ def enabled() -> bool:
 
 def service_name(default: str = _DEFAULT_SERVICE) -> str:
     """Return the OTel service name, falling back to ``default``."""
-    return os.getenv(_SERVICE_ENV, default)
+    return os.getenv(_SERVICE_ENV) or default
 
 
 def correlation_id() -> str | None:
