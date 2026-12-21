@@ -296,6 +296,27 @@ AI_CIRCUIT_OPEN_ACTION_TEXT = os.getenv("AI_CIRCUIT_OPEN_ACTION_TEXT", "fail")
 AI_CIRCUIT_OPEN_ACTION_VISION = os.getenv("AI_CIRCUIT_OPEN_ACTION_VISION", "fail")
 AI_CIRCUIT_OPEN_ACTION_TTS = os.getenv("AI_CIRCUIT_OPEN_ACTION_TTS", "fail")
 
+# TTS rate limiting (backpressure) — throttle synthesis bursts before they hit
+# the provider. Qwen allows ~180 req/min; Gemini TTS is capped at ~100 req/day.
+# When a bucket is empty and the wait is short the call sleeps; beyond
+# TTS_RATE_LIMIT_MAX_SLEEP_SECONDS it raises TTSRateLimited so the durable job
+# is rescheduled instead of blocking a worker.
+TTS_RATE_LIMIT_ENABLED = os.getenv("TTS_RATE_LIMIT_ENABLED", "True") == "True"
+TTS_RATE_LIMIT_BACKEND = os.getenv("TTS_RATE_LIMIT_BACKEND", "redis")  # redis | memory
+TTS_RATE_LIMIT_REDIS_URL = os.getenv("TTS_RATE_LIMIT_REDIS_URL", "redis://redis:6379/2")
+TTS_RATE_LIMIT_REDIS_PREFIX = os.getenv("TTS_RATE_LIMIT_REDIS_PREFIX", "tts:rl")
+TTS_RATE_LIMIT_MAX_SLEEP_SECONDS = float(
+    os.getenv("TTS_RATE_LIMIT_MAX_SLEEP_SECONDS", "5")
+)
+TTS_QWEN_RATE_LIMIT = int(os.getenv("TTS_QWEN_RATE_LIMIT", "180"))
+TTS_QWEN_RATE_LIMIT_WINDOW_SECONDS = int(
+    os.getenv("TTS_QWEN_RATE_LIMIT_WINDOW_SECONDS", "60")
+)
+TTS_GEMINI_DAILY_LIMIT = int(os.getenv("TTS_GEMINI_DAILY_LIMIT", "100"))
+TTS_GEMINI_DAILY_WINDOW_SECONDS = int(
+    os.getenv("TTS_GEMINI_DAILY_WINDOW_SECONDS", "86400")
+)
+
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv(
     "QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
