@@ -5,6 +5,7 @@ interface ShareModalProps {
   isOpen: boolean;
   shareLinks: ShareLink[];
   title?: string;
+  ttsNotice?: boolean;
   onClose: () => void;
 }
 
@@ -12,6 +13,7 @@ export function ShareModal({
   isOpen,
   shareLinks,
   title = "Quête publiée ! 🎉",
+  ttsNotice = false,
   onClose,
 }: ShareModalProps) {
   const [copiedPin, setCopiedPin] = useState<string | null>(null);
@@ -35,6 +37,13 @@ export function ShareModal({
         <p className="mt-1 text-sm text-gray-500">
           Chaque enfant a son propre lien. Partagez-le avec le bon enfant.
         </p>
+
+        {ttsNotice && (
+          <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            Les voix sont en cours de génération en arrière-plan. Vous recevrez un e-mail dès que la
+            narration de la quête sera prête.
+          </p>
+        )}
 
         {shareLinks.length === 0 ? (
           <p className="mt-4 text-sm text-gray-500">Aucun lien disponible pour le moment.</p>

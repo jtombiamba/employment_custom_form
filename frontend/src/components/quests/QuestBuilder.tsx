@@ -28,6 +28,7 @@ export function QuestBuilder() {
     showPublishModal,
     shareLinks,
     shareTitle,
+    showTtsNotice,
     hasPublishedVersion,
     isEditable,
     isFull,
@@ -122,6 +123,7 @@ export function QuestBuilder() {
         isOpen={showShareModal}
         shareLinks={shareLinks}
         title={shareTitle}
+        ttsNotice={showTtsNotice}
         onClose={() => setShowShareModal(false)}
       />
     </div>

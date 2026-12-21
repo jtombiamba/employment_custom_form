@@ -49,6 +49,7 @@ export function useQuestBuilder(questId: string | undefined) {
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [shareLinks, setShareLinks] = useState<ShareLink[]>([]);
   const [shareTitle, setShareTitle] = useState("Quête publiée ! 🎉");
+  const [showTtsNotice, setShowTtsNotice] = useState(false);
   const [hasPublishedVersion, setHasPublishedVersion] = useState(false);
 
   const selectedChallenge = challenges.find((c) => c.id === selectedChallengeId);
@@ -173,6 +174,7 @@ export function useQuestBuilder(questId: string | undefined) {
       setQuest(await getQuest(questId));
       setHasPublishedVersion(true);
       setShareTitle("Quête publiée ! 🎉");
+      setShowTtsNotice(true);
       setShowShareModal(true);
     } catch (err) {
       showError(extractApiError(err).message);
@@ -186,6 +188,7 @@ export function useQuestBuilder(questId: string | undefined) {
     try {
       setShareLinks(await listShareLinks(questId));
       setShareTitle("Liens de la quête");
+      setShowTtsNotice(false);
       setShowShareModal(true);
     } catch (err) {
       showError(extractApiError(err).message);
@@ -237,6 +240,7 @@ export function useQuestBuilder(questId: string | undefined) {
     showPublishModal,
     shareLinks,
     shareTitle,
+    showTtsNotice,
     hasPublishedVersion,
     isEditable,
     isFull,
