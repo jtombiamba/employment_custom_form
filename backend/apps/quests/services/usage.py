@@ -11,6 +11,12 @@ from apps.quests.types import ChallengeDict
 
 CHARS_PER_TOKEN = 4
 
+# TTS is billed on the synthesized audio, not just the input text: Gemini TTS
+# (and OpenRouter's proxy of it) charges 25 audio tokens per second of speech,
+# and French narration runs at roughly 15 characters per second.
+TTS_AUDIO_TOKENS_PER_SECOND = 25
+TTS_CHARS_PER_SECOND = 15
+
 
 @dataclass(frozen=True)
 class Usage:
@@ -47,9 +53,16 @@ def estimate_tokens(text: str) -> int:
 
 
 def tts_usage(text: str) -> Usage:
-    """Build a TTS usage from source text (billed per character)."""
+    """Build a TTS usage from source text.
+
+    ``prompt_tokens`` estimates the input text (4 chars/token); ``completion_tokens``
+    estimates the generated audio from its spoken duration (25 tokens/second).
+    """
+    if not text:
+        return Usage()
+    seconds = max(1, math.ceil(len(text) / TTS_CHARS_PER_SECOND))
     return Usage(
         prompt_tokens=estimate_tokens(text),
-        completion_tokens=0,
+        completion_tokens=seconds * TTS_AUDIO_TOKENS_PER_SECOND,
         estimated_chars=len(text),
     )
