@@ -26,7 +26,7 @@ export function useQuestAudio({
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "fr-FR";
-      utterance.rate = 0.9;
+      utterance.rate = 0.85;
       window.speechSynthesis.speak(utterance);
     },
     [muted],
@@ -67,22 +67,22 @@ export function useQuestAudio({
       audio.removeEventListener("playing", onPlaying);
       audio.removeEventListener("error", onError);
       audio.removeEventListener("progress", armStallTimer);
-      audio.removeEventListener("canplay", onCanPlay);
+    };
+
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
     };
 
     const fallback = () => {
       if (settled) return;
-      settled = true;
-      cleanup();
+      settle();
       audio.pause();
       speak(spokenText);
     };
 
-    const onPlaying = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-    };
+    const onPlaying = () => settle();
 
     const onError = () => fallback();
 
@@ -92,38 +92,33 @@ export function useQuestAudio({
       stallTimer = window.setTimeout(fallback, getNarrationTimeoutMs());
     };
 
-    const start = () => {
-      if (settled) return;
-      audio.play().catch((err) => {
-        if (err?.name === "AbortError") return;
-        fallback();
-      });
-    };
-
-    const onCanPlay = () => {
-      if (settled) return;
-      start();
-    };
-
     audio.addEventListener("playing", onPlaying);
     audio.addEventListener("error", onError);
     audio.addEventListener("progress", armStallTimer);
 
-    // Only start playback once enough data is buffered. On the first question
-    // the S3 presigned URL is fetched cold, so waiting for `canplay` keeps the
-    // stall timer from racing a slow-but-alive download. The timer is reset on
-    // every `progress` event, so it only fires when the load truly stalls.
-    if (audio.readyState >= 3) {
-      start();
-    } else {
-      audio.addEventListener("canplay", onCanPlay);
-      armStallTimer();
-    }
+    // Call play() immediately rather than waiting for `canplay`: browsers that
+    // ignore `preload="auto"` (notably iOS Safari) never start loading on their
+    // own, so a passive `canplay` wait leaves the narration silent until the
+    // stall timer fires and falls back to the synthesizer. play() both triggers
+    // the load and queues playback. The stall timer is reset on every
+    // `progress` event, so a slow-but-alive S3 fetch never trips it.
+    armStallTimer();
+    audio.play().catch((err) => {
+      if (err?.name === "AbortError") return;
+      if (err?.name === "NotAllowedError") {
+        // Autoplay is blocked (no user gesture yet). Stay silent instead of
+        // falling back to the synthesizer; preload the audio in the background
+        // so the next gesture (the "Réjouer" button) plays it instantly.
+        settle();
+        audio.load();
+        return;
+      }
+      fallback();
+    });
 
     narrationCleanupRef.current = () => {
       if (settled) return;
-      settled = true;
-      cleanup();
+      settle();
       audio.pause();
     };
   }, [audioSrc, speak, spokenText]);

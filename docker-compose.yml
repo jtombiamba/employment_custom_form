@@ -6,3 +6,4 @@
 # Include the dev compose file (Docker Compose v2.20+)
 include:
   - path: infra/docker-compose.dev.yml
+  - path: infra/docker-compose.observability.yml
