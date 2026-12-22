@@ -6,12 +6,10 @@ OpenAI-compatible endpoint.
 """
 
 import base64
-import io
 import json
 import logging
 import re
 import time
-import wave
 from typing import Any
 
 import httpx
@@ -27,6 +25,7 @@ from apps.quests.services.providers.base import (
     build_text_user_prompt,
 )
 from apps.quests.services.providers.tracing import ai_call
+from apps.quests.services.transcoding import pcm_to_wav
 from apps.quests.services.usage import GenerationResult, Usage
 from apps.quests.types import RecognitionResult
 
@@ -295,17 +294,6 @@ def _extract_gemini_audio(data: dict[str, Any]) -> tuple[bytes, int, int]:
     raise TTSSynthesisError("Gemini TTS : aucune donnée audio dans la réponse")
 
 
-def _pcm_to_wav(pcm: bytes, sample_rate: int, channels: int) -> bytes:
-    """Wrap headerless 16-bit linear PCM into a WAV container."""
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wav:
-        wav.setnchannels(channels)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        wav.writeframes(pcm)
-    return buf.getvalue()
-
-
 class GeminiTTSProvider:
     def __init__(self, client: Any = None) -> None:
         self._client = client or _get_tts_client()
@@ -382,7 +370,7 @@ class GeminiTTSProvider:
 
             audio, sample_rate, channels = _extract_gemini_audio(data)
             if not audio.startswith(b"RIFF"):
-                audio = _pcm_to_wav(audio, sample_rate, channels)
+                audio = pcm_to_wav(audio, sample_rate, channels)
             duration_ms = (time.monotonic() - start) * 1000
             span.set_attribute("ai.audio_bytes", len(audio))
             logger.info(

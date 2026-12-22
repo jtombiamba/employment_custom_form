@@ -438,10 +438,10 @@ def test_gemini_tts_wraps_pcm_when_not_wav():
 
 
 def test_gemini_pcm_to_wav_wraps_header():
-    from apps.quests.services.providers.gemini import _pcm_to_wav
+    from apps.quests.services.transcoding import pcm_to_wav
 
     pcm = b"\x00\x00" * 4
-    wav_bytes = _pcm_to_wav(pcm, 24000, 1)
+    wav_bytes = pcm_to_wav(pcm, 24000, 1)
     with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
         assert wf.getnchannels() == 1
         assert wf.getframerate() == 24000

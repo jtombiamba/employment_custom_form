@@ -196,6 +196,11 @@ def _provider_limits(provider: str) -> tuple[float, float]:
             settings.TTS_GEMINI_DAILY_LIMIT,
             settings.TTS_GEMINI_DAILY_WINDOW_SECONDS,
         )
+    if provider == "openrouter":
+        return (
+            settings.TTS_OPENROUTER_RATE_LIMIT,
+            settings.TTS_OPENROUTER_RATE_LIMIT_WINDOW_SECONDS,
+        )
     return 0, 0
 
 

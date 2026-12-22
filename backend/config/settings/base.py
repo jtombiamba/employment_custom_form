@@ -316,6 +316,10 @@ TTS_GEMINI_DAILY_LIMIT = int(os.getenv("TTS_GEMINI_DAILY_LIMIT", "100"))
 TTS_GEMINI_DAILY_WINDOW_SECONDS = int(
     os.getenv("TTS_GEMINI_DAILY_WINDOW_SECONDS", "86400")
 )
+TTS_OPENROUTER_RATE_LIMIT = int(os.getenv("TTS_OPENROUTER_RATE_LIMIT", "180"))
+TTS_OPENROUTER_RATE_LIMIT_WINDOW_SECONDS = int(
+    os.getenv("TTS_OPENROUTER_RATE_LIMIT_WINDOW_SECONDS", "60")
+)
 
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv(
@@ -355,6 +359,18 @@ GEMINI_TTS_VOICE = os.getenv("GEMINI_TTS_VOICE", "fr-fr-tutor-2")
 GEMINI_TTS_STYLE = os.getenv("GEMINI_TTS_STYLE", "")
 GEMINI_TTS_LANGUAGE = os.getenv("GEMINI_TTS_LANGUAGE", "French")
 GEMINI_TTS_RATE = float(os.getenv("GEMINI_TTS_RATE", "0.85"))
+
+# OpenRouter proxies Gemini TTS (and others) behind an OpenAI-style endpoint,
+# riding OpenRouter's aggregate provider quota instead of a single Google AI
+# Studio project tier. ``OPENROUTER_TTS_FORMAT`` is ``wav`` (a RIFF container)
+# by default; ``pcm`` requests raw headerless samples which the provider wraps.
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+OPENROUTER_TTS_MODEL = os.getenv(
+    "OPENROUTER_TTS_MODEL", "google/gemini-3.8-flash-lite-tts"
+)
+OPENROUTER_TTS_VOICE = os.getenv("OPENROUTER_TTS_VOICE", "")
+OPENROUTER_TTS_FORMAT = os.getenv("OPENROUTER_TTS_FORMAT", "wav")
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")

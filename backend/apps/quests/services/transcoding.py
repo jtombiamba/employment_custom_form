@@ -1,14 +1,27 @@
 """Audio transcoding helpers for TTS narration."""
 
+import io
 import logging
 import shutil
 import subprocess
+import wave
 
 from apps.quests.services.providers.base import TTSSynthesisError
 
 logger = logging.getLogger(__name__)
 
 _MP3_BITRATE = "96k"
+
+
+def pcm_to_wav(pcm: bytes, sample_rate: int, channels: int) -> bytes:
+    """Wrap headerless 16-bit linear PCM into a WAV container."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(channels)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(pcm)
+    return buf.getvalue()
 
 
 def wav_to_mp3(wav_bytes: bytes) -> bytes:

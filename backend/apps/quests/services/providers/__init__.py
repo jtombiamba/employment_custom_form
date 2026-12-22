@@ -21,6 +21,7 @@ from apps.quests.services.providers.mock import (
     MockTTSProvider,
     MockVisionProvider,
 )
+from apps.quests.services.providers.openrouter import OpenRouterTTSProvider
 from apps.quests.services.providers.qwen import (
     QwenEmbeddingProvider,
     QwenTextProvider,
@@ -42,6 +43,7 @@ _REGISTRY = {
     ("tts", "mock"): MockTTSProvider,
     ("tts", "qwen"): QwenTTSProvider,
     ("tts", "gemini"): GeminiTTSProvider,
+    ("tts", "openrouter"): OpenRouterTTSProvider,
 }
 
 

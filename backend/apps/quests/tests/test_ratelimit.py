@@ -129,6 +129,21 @@ class TestGetTtsRateLimiter:
         assert isinstance(limiter, MemoryRateLimiter)
         assert limiter._capacity == 100
 
+    @override_settings(TTS_RATE_LIMIT_ENABLED=True, TTS_RATE_LIMIT_BACKEND="memory")
+    def test_returns_memory_limiter_for_openrouter(self):
+        limiter = ratelimit.get_tts_rate_limiter("openrouter")
+        assert isinstance(limiter, MemoryRateLimiter)
+        assert limiter._capacity == 180
+        assert limiter._refill_per_second == 3
+
+    @override_settings(
+        TTS_RATE_LIMIT_ENABLED=True,
+        TTS_RATE_LIMIT_BACKEND="memory",
+        TTS_OPENROUTER_RATE_LIMIT=0,
+    )
+    def test_returns_none_when_openrouter_limit_is_zero(self):
+        assert ratelimit.get_tts_rate_limiter("openrouter") is None
+
     @override_settings(
         TTS_RATE_LIMIT_ENABLED=True,
         TTS_RATE_LIMIT_BACKEND="memory",
