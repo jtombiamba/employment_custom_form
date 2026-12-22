@@ -30,12 +30,14 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Fournisseurs d'IA",
     body: [
-      "Les capacités d'intelligence artificielle (génération de texte, reconnaissance d'image et synthèse vocale) sont fournies par des prestataires tiers : Qwen (DashScope) et Google Gemini. Les données nécessaires à chaque demande (texte à générer, image à reconnaître, texte à lire à voix haute) sont transmises à ces prestataires le temps du traitement.",
+      "Les capacités d'intelligence artificielle (génération de texte, reconnaissance d'image et synthèse vocale) sont fournies par des prestataires tiers : Qwen (DashScope) et Google Gemini. La synthèse vocale peut transiter par OpenRouter, un intermédiaire de routage qui relaie les demandes vers Google Gemini. Les données nécessaires à chaque demande (texte à générer, image à reconnaître, texte à lire à voix haute) sont transmises à ces prestataires le temps du traitement.",
     ],
   },
   {
     title: "Utilisation des crédits par défi",
-    body: ["Les crédits sont consommés de la façon suivante, approximativement :"],
+    body: [
+      "Les crédits sont consommés de la façon suivante, approximativement. La narration audio est facturée selon la durée audio générée et non par défi : plus un texte à lire à voix haute est long, plus de crédits sont consommés.",
+    ],
   },
 ];
 
@@ -43,7 +45,7 @@ const CREDIT_ROWS: [string, string][] = [
   ["Création d'une quête", "1 crédit"],
   ["Génération des défis (IA texte)", "1 crédit minimum (~500 tokens par crédit)"],
   ["Reconnaissance d'écriture (IA vision)", "1 crédit par essai (ardoise / dictée uniquement)"],
-  ["Narration audio (IA voix)", "environ 1 crédit par défi"],
+  ["Narration audio (IA voix)", "selon la durée audio générée (~25 tokens/seconde)"],
   ["Clavier numérique / choix multiple", "0 crédit (aucune IA)"],
   ["Recharge", "100 crédits, une fois par 24 h"],
 ];
