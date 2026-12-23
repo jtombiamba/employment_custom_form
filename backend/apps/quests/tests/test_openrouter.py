@@ -102,6 +102,46 @@ def test_build_payload_omits_voice_when_empty():
     assert "voice" not in payload
 
 
+@override_settings(OPENROUTER_TTS_INSTRUCTIONS="speaking slowly, warmly")
+def test_synthesize_includes_instructions_when_configured():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return _ok(b"RIFF" + b"\x00" * 40)
+
+    OpenRouterTTSProvider(client=_client(handler)).synthesize("Bonjour")
+    assert captured["body"]["instructions"] == "speaking slowly, warmly"
+
+
+@override_settings(
+    OPENROUTER_TTS_PROVIDER_OPTIONS={"google-ai-studio": {"temperature": 0.7}}
+)
+def test_synthesize_includes_provider_options_when_configured():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return _ok(b"RIFF" + b"\x00" * 40)
+
+    OpenRouterTTSProvider(client=_client(handler)).synthesize("Bonjour")
+    assert captured["body"]["provider"] == {
+        "options": {"google-ai-studio": {"temperature": 0.7}}
+    }
+
+
+def test_synthesize_omits_instructions_and_provider_options_by_default():
+    captured = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return _ok(b"RIFF" + b"\x00" * 40)
+
+    OpenRouterTTSProvider(client=_client(handler)).synthesize("Bonjour")
+    assert "instructions" not in captured["body"]
+    assert "provider" not in captured["body"]
+
+
 def test_synthesize_retries_then_succeeds_on_transient_error():
     calls = []
 
