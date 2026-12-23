@@ -57,16 +57,32 @@ def _retry_delay(attempt: int, response: httpx.Response | None = None) -> float:
     return _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
 
 
-def _build_payload(text: str) -> dict[str, Any]:
-    """Build the OpenRouter TTS request body for single-speaker synthesis."""
+def build_openrouter_tts_payload(
+    *,
+    text: str,
+    model: str,
+    voice: str,
+    response_format: str,
+    instructions: str,
+    provider_options: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build the OpenRouter TTS request body for single-speaker synthesis.
+
+    ``instructions`` is forwarded upstream as Gemini's ``speech_metadata.style``;
+    ``provider_options`` is merged into ``provider.options`` keyed by provider
+    slug, so extra ``speech_metadata`` fields and generation config pass through.
+    """
     payload: dict[str, Any] = {
-        "model": settings.OPENROUTER_TTS_MODEL,
+        "model": model,
         "input": text,
-        "response_format": settings.OPENROUTER_TTS_FORMAT,
+        "response_format": response_format,
     }
-    voice = settings.OPENROUTER_TTS_VOICE
     if voice:
         payload["voice"] = voice
+    if instructions:
+        payload["instructions"] = instructions
+    if provider_options:
+        payload["provider"] = {"options": provider_options}
     return payload
 
 
@@ -91,7 +107,14 @@ class OpenRouterTTSProvider:
                             "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
                             "Content-Type": "application/json",
                         },
-                        json=_build_payload(text),
+                        json=build_openrouter_tts_payload(
+                            text=text,
+                            model=settings.OPENROUTER_TTS_MODEL,
+                            voice=settings.OPENROUTER_TTS_VOICE,
+                            response_format=settings.OPENROUTER_TTS_FORMAT,
+                            instructions=settings.OPENROUTER_TTS_INSTRUCTIONS,
+                            provider_options=settings.OPENROUTER_TTS_PROVIDER_OPTIONS,
+                        ),
                     )
                     response.raise_for_status()
                     audio = response.content

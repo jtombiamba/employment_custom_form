@@ -7,7 +7,10 @@ import pytest
 from django.test import override_settings
 
 from apps.quests.services.providers.base import TTSSynthesisError
-from apps.quests.services.providers.openrouter import OpenRouterTTSProvider
+from apps.quests.services.providers.openrouter import (
+    OpenRouterTTSProvider,
+    build_openrouter_tts_payload,
+)
 
 
 def _client(handler):
@@ -62,6 +65,41 @@ def test_synthesize_includes_voice_when_configured():
 
     OpenRouterTTSProvider(client=_client(handler)).synthesize("Bonjour")
     assert captured["body"]["voice"] == "Kore"
+
+
+def _payload(**overrides):
+    params = {
+        "text": "Bonjour",
+        "model": "google/gemini-3.8-flash-lite-tts",
+        "voice": "Kore",
+        "response_format": "wav",
+        "instructions": "",
+        "provider_options": None,
+    }
+    params.update(overrides)
+    return build_openrouter_tts_payload(**params)
+
+
+def test_build_payload_includes_instructions_as_style():
+    payload = _payload(instructions="speaking slowly, warmly and clearly")
+    assert payload["instructions"] == "speaking slowly, warmly and clearly"
+
+
+def test_build_payload_merges_provider_options():
+    options = {"google-ai-studio": {"temperature": 0.7}}
+    payload = _payload(provider_options=options)
+    assert payload["provider"] == {"options": options}
+
+
+def test_build_payload_omits_empty_instructions_and_options():
+    payload = _payload()
+    assert "instructions" not in payload
+    assert "provider" not in payload
+
+
+def test_build_payload_omits_voice_when_empty():
+    payload = _payload(voice="")
+    assert "voice" not in payload
 
 
 def test_synthesize_retries_then_succeeds_on_transient_error():
