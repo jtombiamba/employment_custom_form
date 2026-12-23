@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -8,6 +9,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def _json_env(name, default):
+    """Parse an env var as JSON, falling back to ``default`` on missing/invalid."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return default
+
 
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-dev-only")
 
@@ -364,13 +377,23 @@ GEMINI_TTS_RATE = float(os.getenv("GEMINI_TTS_RATE", "0.85"))
 # riding OpenRouter's aggregate provider quota instead of a single Google AI
 # Studio project tier. ``OPENROUTER_TTS_FORMAT`` is ``wav`` (a RIFF container)
 # by default; ``pcm`` requests raw headerless samples which the provider wraps.
+# The Gemini TTS voice is a fixed enum of preset voices (Kore, Puck, Zephyr, ...)
+# — the ``fr-fr-*`` Extended Voice Library is only available on the native
+# Gemini endpoint, so the default here must come from OpenRouter's enum.
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 OPENROUTER_TTS_MODEL = os.getenv(
     "OPENROUTER_TTS_MODEL", "google/gemini-3.8-flash-lite-tts"
 )
-OPENROUTER_TTS_VOICE = os.getenv("OPENROUTER_TTS_VOICE", "")
+OPENROUTER_TTS_VOICE = os.getenv("OPENROUTER_TTS_VOICE", "Kore")
 OPENROUTER_TTS_FORMAT = os.getenv("OPENROUTER_TTS_FORMAT", "wav")
+# Delivery instructions sent as ``speech_metadata.style`` upstream (Gemini TTS
+# reads ``input`` verbatim, so tone/pacing is steered here rather than in text).
+OPENROUTER_TTS_INSTRUCTIONS = os.getenv("OPENROUTER_TTS_INSTRUCTIONS", "")
+# Provider-specific passthrough, keyed by provider slug (e.g. "google-ai-studio")
+# and merged into ``provider.options``. Other ``speech_metadata`` fields and any
+# remaining generation config are forwarded verbatim to Gemini. JSON-encoded.
+OPENROUTER_TTS_PROVIDER_OPTIONS = _json_env("OPENROUTER_TTS_PROVIDER_OPTIONS", {})
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")

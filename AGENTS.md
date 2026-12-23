@@ -71,6 +71,15 @@ to a per-capability registry (`backend/apps/quests/services/providers/`).
   retry headroom (`_clients.py`) and retries that transient error in
   `qwen.py`. When synthesis still fails, the job stores an empty audio URL and
   the frontend falls back to browser `speechSynthesis`.
+- TTS also has an OpenRouter provider (`OPENROUTER_TTS_MODEL`,
+  `google/gemini-3.8-flash-lite-tts` by default) that rides OpenRouter's
+  aggregate quota behind an OpenAI-style `POST /api/v1/audio/speech` endpoint.
+  It only accepts `pcm`/`wav` and OpenRouter's preset voice enum (`Kore`,
+  `Puck`, ...), not the native `fr-fr-*` voices. Tone is steered via
+  `OPENROUTER_TTS_INSTRUCTIONS` (sent upstream as `speech_metadata.style`);
+  extra `speech_metadata` fields and generation config are passed through
+  `OPENROUTER_TTS_PROVIDER_OPTIONS` (JSON, merged into `provider.options`
+  keyed by provider slug).
 - Providers use the `openai` SDK and accept an injectable `client` (dependency
   injection) for testing. Do not add `urllib3` back for AI calls.
 

@@ -49,7 +49,7 @@ def test_synthesize_posts_expected_payload():
     assert captured["body"]["model"] == "google/gemini-3.8-flash-lite-tts"
     assert captured["body"]["input"] == "Bonjour"
     assert captured["body"]["response_format"] == "wav"
-    assert "voice" not in captured["body"]
+    assert captured["body"]["voice"] == "Kore"
 
 
 @override_settings(OPENROUTER_TTS_VOICE="Kore")
