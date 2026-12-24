@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from opentelemetry import trace
@@ -15,7 +15,9 @@ _TRACER = trace.get_tracer("apps.quests.services.providers")
 
 
 @contextmanager
-def ai_call(*, provider: str, capability: str, model: str) -> Iterator[Span]:
+def ai_call(
+    *, provider: str, capability: str, model: str
+) -> Generator[Span, None, None]:
     """Open a CLIENT span around a single AI provider call.
 
     Yields the span so callers can attach call-specific attributes (token
