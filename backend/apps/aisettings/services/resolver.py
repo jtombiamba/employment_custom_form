@@ -11,21 +11,10 @@ import time
 
 from django.conf import settings
 
+from apps.aisettings.models import MODEL_DEFAULT_SETTINGS
 from apps.aisettings.services.redis import get_runtime_store
 
 logger = logging.getLogger(__name__)
-
-# Maps (capability, provider) to the settings attribute holding the default model.
-MODEL_DEFAULTS = {
-    ("text", "qwen"): "QWEN_MODEL",
-    ("text", "gemini"): "GEMINI_MODEL",
-    ("vision", "qwen"): "QWEN_VL_MODEL",
-    ("vision", "gemini"): "GEMINI_VL_MODEL",
-    ("tts", "qwen"): "QWEN_TTS_MODEL",
-    ("tts", "gemini"): "GEMINI_TTS_MODEL",
-    ("tts", "openrouter"): "OPENROUTER_TTS_MODEL",
-    ("embedding", "qwen"): "QWEN_EMBEDDING_MODEL",
-}
 
 # In-process cache: (capability, provider, default) -> (value, expires_at).
 # Only hits (an override present in Redis) are cached, so an empty Redis never
@@ -42,7 +31,7 @@ def resolve_model(capability: str, provider: str, *, store=None) -> str:
     An enabled Redis override wins; otherwise the settings default is returned.
     ``store`` may be injected for tests.
     """
-    default_attr = MODEL_DEFAULTS.get((capability, provider))
+    default_attr = MODEL_DEFAULT_SETTINGS.get(f"{capability}:{provider}")
     if default_attr is None:
         raise ValueError(f"Pas de modèle par défaut pour {capability}:{provider}")
     default = getattr(settings, default_attr)

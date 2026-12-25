@@ -10,17 +10,21 @@ from django.db import models
 
 from utils.models import TimestampMixin
 
-# The (capability, provider) pairs that accept a runtime model override.
-MODEL_KEYS = (
-    "text:qwen",
-    "text:gemini",
-    "vision:qwen",
-    "vision:gemini",
-    "tts:qwen",
-    "tts:gemini",
-    "tts:openrouter",
-    "embedding:qwen",
-)
+# The (capability, provider) pairs that accept a runtime model override, mapped
+# to the settings attribute holding their env-var default. Insertion order
+# defines the admin dropdown order.
+MODEL_DEFAULT_SETTINGS = {
+    "text:qwen": "QWEN_MODEL",
+    "text:gemini": "GEMINI_MODEL",
+    "vision:qwen": "QWEN_VL_MODEL",
+    "vision:gemini": "GEMINI_VL_MODEL",
+    "tts:qwen": "QWEN_TTS_MODEL",
+    "tts:gemini": "GEMINI_TTS_MODEL",
+    "tts:openrouter": "OPENROUTER_TTS_MODEL",
+    "embedding:qwen": "QWEN_EMBEDDING_MODEL",
+}
+
+MODEL_KEYS = tuple(MODEL_DEFAULT_SETTINGS.keys())
 
 KEY_CHOICES = tuple((key, key) for key in MODEL_KEYS)
 
