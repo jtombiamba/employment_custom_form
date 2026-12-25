@@ -139,6 +139,11 @@ def get_playthrough_attempts(playthrough: Playthrough) -> list[Attempt]:
     )
 
 
+def get_owner_usage_rows(owner_id) -> list[TokenUsage]:
+    """Return a quest owner's AI usage rows, newest first."""
+    return list(TokenUsage.objects.filter(owner_id=owner_id).order_by("-created_at"))
+
+
 def challenge_has_tts_usage(challenge: Challenge) -> bool:
     """Return True when TTS usage has already been recorded for ``challenge``."""
     return TokenUsage.objects.filter(challenge=challenge, capability="tts").exists()

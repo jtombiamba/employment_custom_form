@@ -54,6 +54,7 @@ from apps.quests.services.report import (
     build_playthrough_report,
     serialize_topics,
 )
+from apps.quests.services.usage_summary import build_usage_summary
 
 
 def _challenges_prefetch() -> Prefetch:
@@ -440,6 +441,15 @@ class ChallengeReorderView(APIView):
             Challenge.objects.filter(id=c_id).update(order_index=idx)
 
         return Response({"message": "Défis réordonnés"})
+
+
+class UsageSummaryView(APIView):
+    """Return the caller's per-capability AI usage and credits spent."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request: Request) -> Response:
+        return Response(build_usage_summary(request.user.id))
 
 
 class QuestGenerateView(APIView):
