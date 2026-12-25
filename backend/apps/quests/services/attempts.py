@@ -8,10 +8,13 @@ from django.core.files.uploadedfile import UploadedFile
 from apps.accounts.services.credits import require_credit
 from apps.quests.models import Attempt, Challenge, Playthrough
 from apps.quests.selectors import count_previous_attempts
+from apps.quests.services.billing import record_usage
 from apps.quests.services.errors import ImageRequiredError, ImageTooLargeError
 from apps.quests.services.grading import grade_answer
 from apps.quests.services.image_storage import store_handwriting_image
+from apps.quests.services.providers import provider_name
 from apps.quests.services.recognize import recognize
+from apps.quests.services.usage import Usage
 from apps.quests.types import AttemptResult
 
 logger = logging.getLogger(__name__)
@@ -60,6 +63,13 @@ def submit_attempt(
         )
         transcribed_text = result["transcribed_text"]
         answer = transcribed_text
+        record_usage(
+            challenge=challenge,
+            capability="vision",
+            provider=provider_name("vision"),
+            usage=Usage(),
+            owner_id=playthrough.quest.owner_id,
+        )
 
     is_correct = grade_answer(challenge, answer)
     points_awarded = challenge.points if is_correct else 0

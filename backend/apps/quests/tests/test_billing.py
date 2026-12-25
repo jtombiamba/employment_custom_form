@@ -35,6 +35,8 @@ class TestBillTtsUsage:
         assert cost == 1
         user.refresh_from_db()
         assert user.credits == 99
+        usage_row = TokenUsage.objects.get(challenge=tts_challenge, capability="tts")
+        assert usage_row.owner_id == user.id
         assert (
             TokenUsage.objects.filter(challenge=tts_challenge, capability="tts").count()
             == 1
@@ -136,6 +138,8 @@ class TestGenerateTokenBilling:
         assert resp.data["cost"] == 3
         user.refresh_from_db()
         assert user.credits == 97
+        usage_row = TokenUsage.objects.get(capability="text")
+        assert usage_row.owner_id == user.id
         assert TokenUsage.objects.filter(capability="text").count() == 1
 
     def test_generate_without_credits_returns_402(self, auth_client, user):

@@ -477,6 +477,7 @@ class QuestGenerateView(APIView):
             capability="text",
             provider=result.provider,
             usage=result.usage,
+            owner_id=request.user.id,
         )
 
         return Response(

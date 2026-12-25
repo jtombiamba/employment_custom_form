@@ -14,11 +14,17 @@ from apps.quests.services.usage import Usage
 
 
 def record_usage(
-    *, challenge: Challenge | None, capability: str, provider: str, usage: Usage
+    *,
+    challenge: Challenge | None,
+    capability: str,
+    provider: str,
+    usage: Usage,
+    owner_id,
 ) -> None:
     """Persist a usage record without charging any credit."""
     repositories.create_token_usage(
         challenge=challenge,
+        owner_id=owner_id,
         capability=capability,
         provider=provider,
         prompt_tokens=usage.prompt_tokens,
@@ -45,6 +51,7 @@ def bill_tts_usage(
             return 0
         repositories.create_token_usage(
             challenge=challenge,
+            owner_id=owner_id,
             capability="tts",
             provider=provider,
             prompt_tokens=usage.prompt_tokens,

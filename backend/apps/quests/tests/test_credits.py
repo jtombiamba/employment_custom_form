@@ -109,6 +109,17 @@ class TestDictationCredits:
         user.refresh_from_db()
         assert user.credits == 99
 
+    def test_dictation_records_vision_usage_for_owner(
+        self, api_client, user, handwriting_version
+    ):
+        from apps.quests.models import TokenUsage
+
+        resp = self._submit_handwriting(api_client, handwriting_version)
+        assert resp.status_code == 200
+        usage = TokenUsage.objects.get(capability="vision")
+        assert usage.owner_id == user.id
+        assert usage.total_tokens == 0
+
     def test_dictation_without_credits_returns_402(
         self, api_client, user, handwriting_version
     ):

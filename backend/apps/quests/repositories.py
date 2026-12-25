@@ -26,10 +26,12 @@ def create_token_usage(
     completion_tokens: int,
     total_tokens: int,
     estimated_chars: int,
+    owner_id=None,
 ) -> TokenUsage:
     """Record one AI call's token/character usage."""
     return TokenUsage.objects.create(
         challenge=challenge,
+        owner_id=owner_id,
         capability=capability,
         provider=provider,
         prompt_tokens=prompt_tokens,
