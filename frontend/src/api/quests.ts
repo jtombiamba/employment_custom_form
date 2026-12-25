@@ -9,6 +9,7 @@ import type {
   QuestReport,
   QuestVersion,
   ShareLink,
+  UsageSummary,
 } from "../types/quests";
 
 export interface QuestUpdatePayload {
@@ -49,6 +50,11 @@ export async function archiveQuest(id: string): Promise<void> {
 
 export async function getQuestReport(id: string): Promise<QuestReport> {
   const { data } = await api.get<QuestReport>(`/quests/${id}/report/`);
+  return data;
+}
+
+export async function getUsageSummary(): Promise<UsageSummary> {
+  const { data } = await api.get<UsageSummary>("/quests/usage/");
   return data;
 }
 

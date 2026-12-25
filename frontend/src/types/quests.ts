@@ -273,3 +273,34 @@ export interface PlaythroughReport {
   topics: TopicStat[];
   challenges: PlaythroughChallengeStat[];
 }
+
+export type UsageCapability = "text" | "tts" | "vision";
+
+export interface UsageTotal {
+  calls: number;
+  total_tokens: number;
+  credits: number;
+}
+
+export interface UsageEntry {
+  id: string;
+  capability: UsageCapability;
+  provider: string;
+  total_tokens: number;
+  estimated_chars: number;
+  created_at: string;
+}
+
+export interface UsageSummary {
+  totals: Partial<Record<UsageCapability, UsageTotal>>;
+  credits_spent: number;
+  recent: UsageEntry[];
+}
+
+export const CAPABILITY_LABELS: Record<UsageCapability, string> = {
+  text: "Génération",
+  tts: "Narration audio",
+  vision: "Reconnaissance d'écriture",
+};
+
+export const CAPABILITY_ORDER: UsageCapability[] = ["text", "tts", "vision"];

@@ -15,6 +15,7 @@ import { QuestBuilder } from "./components/quests/QuestBuilder";
 import { QuestPlayer } from "./components/quests/QuestPlayer";
 import { Report } from "./components/quests/Report";
 import { TopupModal } from "./components/quests/TopupModal";
+import { UsageDashboard } from "./components/quests/UsageDashboard";
 import { getAppName, getFeatures, getHomePath } from "./utils/runtimeConfig";
 
 export default function App() {
@@ -88,6 +89,14 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <QuestDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/quests/usage"
+                element={
+                  <ProtectedRoute>
+                    <UsageDashboard />
                   </ProtectedRoute>
                 }
               />
