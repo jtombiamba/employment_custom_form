@@ -409,7 +409,7 @@ def test_gemini_tts_request_shape():
 def test_gemini_tts_omits_style_when_unset():
     from apps.quests.services.providers.gemini import _build_gemini_tts_payload
 
-    payload = _build_gemini_tts_payload("Bonjour")
+    payload = _build_gemini_tts_payload("Bonjour", "gemini-3.8-flash-lite-tts")
     content = payload["input"][0]["content"][0]
     assert content["text"] == "Bonjour"
     assert "annotations" not in content

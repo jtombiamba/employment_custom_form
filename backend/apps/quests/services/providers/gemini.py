@@ -16,6 +16,7 @@ import httpx
 import openai
 from django.conf import settings
 
+from apps.aisettings.services.resolver import resolve_model
 from apps.quests.services.providers._clients import gemini_client, gemini_vision_client
 from apps.quests.services.providers.base import (
     TEXT_SYSTEM_PROMPT,
@@ -112,12 +113,11 @@ class GeminiTextProvider:
         user_prompt = build_text_user_prompt(count, topic, context)
         start = time.monotonic()
 
-        with ai_call(
-            provider="gemini", capability="text", model=settings.GEMINI_MODEL
-        ) as span:
+        model = resolve_model("text", "gemini")
+        with ai_call(provider="gemini", capability="text", model=model) as span:
             try:
                 response = self._client.chat.completions.create(
-                    model=settings.GEMINI_MODEL,
+                    model=model,
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
@@ -138,7 +138,7 @@ class GeminiTextProvider:
             span.set_attribute("ai.completion_tokens", completion_tokens)
             logger.info(
                 "AI text call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-                settings.GEMINI_MODEL,
+                model,
                 duration_ms,
                 prompt_tokens,
                 completion_tokens,
@@ -164,12 +164,11 @@ class GeminiVisionProvider:
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()
 
-        with ai_call(
-            provider="gemini", capability="vision", model=settings.GEMINI_VL_MODEL
-        ) as span:
+        model = resolve_model("vision", "gemini")
+        with ai_call(provider="gemini", capability="vision", model=model) as span:
             try:
                 response = self._client.chat.completions.create(
-                    model=settings.GEMINI_VL_MODEL,
+                    model=model,
                     messages=[
                         {
                             "role": "user",
@@ -201,7 +200,7 @@ class GeminiVisionProvider:
             )
             logger.info(
                 "AI vision call model=%s provider=gemini duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-                settings.GEMINI_VL_MODEL,
+                model,
                 duration_ms,
                 getattr(usage, "prompt_tokens", None),
                 getattr(usage, "completion_tokens", None),
@@ -247,7 +246,7 @@ def _retry_delay(attempt: int, response: httpx.Response | None = None) -> float:
     return _TTS_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1))
 
 
-def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
+def _build_gemini_tts_payload(text: str, model: str) -> dict[str, Any]:
     """Build the ``interactions`` request body for single-speaker TTS."""
     content: dict[str, Any] = {"type": "text", "text": text}
     style = settings.GEMINI_TTS_STYLE
@@ -256,7 +255,7 @@ def _build_gemini_tts_payload(text: str) -> dict[str, Any]:
             {"type": "speech_metadata", "style": style},
         ]
     return {
-        "model": settings.GEMINI_TTS_MODEL,
+        "model": model,
         "input": [
             {
                 "type": "user_input",
@@ -300,9 +299,8 @@ class GeminiTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
-        with ai_call(
-            provider="gemini", capability="tts", model=settings.GEMINI_TTS_MODEL
-        ) as span:
+        model = resolve_model("tts", "gemini")
+        with ai_call(provider="gemini", capability="tts", model=model) as span:
             attempt = 0
             while True:
                 attempt += 1
@@ -313,7 +311,7 @@ class GeminiTTSProvider:
                             "x-goog-api-key": settings.GEMINI_API_KEY,
                             "Content-Type": "application/json",
                         },
-                        json=_build_gemini_tts_payload(text),
+                        json=_build_gemini_tts_payload(text, model),
                     )
                     response.raise_for_status()
                     data = response.json()
@@ -375,7 +373,7 @@ class GeminiTTSProvider:
             span.set_attribute("ai.audio_bytes", len(audio))
             logger.info(
                 "AI tts call model=%s provider=gemini duration_ms=%.0f audio_bytes=%s",
-                settings.GEMINI_TTS_MODEL,
+                model,
                 duration_ms,
                 len(audio),
             )

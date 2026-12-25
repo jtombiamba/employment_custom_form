@@ -12,6 +12,7 @@ import openai
 from django.conf import settings
 from openai._legacy_response import HttpxBinaryResponseContent
 
+from apps.aisettings.services.resolver import resolve_model
 from apps.quests.services.providers._clients import (
     qwen_client,
     qwen_embedding_client,
@@ -76,12 +77,11 @@ class QwenTextProvider:
         user_prompt = build_text_user_prompt(count, topic, context)
         start = time.monotonic()
 
-        with ai_call(
-            provider="qwen", capability="text", model=settings.QWEN_MODEL
-        ) as span:
+        model = resolve_model("text", "qwen")
+        with ai_call(provider="qwen", capability="text", model=model) as span:
             try:
                 response = self._client.chat.completions.create(
-                    model=settings.QWEN_MODEL,
+                    model=model,
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
@@ -102,7 +102,7 @@ class QwenTextProvider:
             span.set_attribute("ai.completion_tokens", completion_tokens)
             logger.info(
                 "AI text call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-                settings.QWEN_MODEL,
+                model,
                 duration_ms,
                 prompt_tokens,
                 completion_tokens,
@@ -122,9 +122,10 @@ class QwenEmbeddingProvider:
         self._client = client or qwen_embedding_client()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        model = resolve_model("embedding", "qwen")
         if not settings.QWEN_API_KEY:
             raise EmbeddingError("QWEN_API_KEY n'est pas configuré.")
-        if not settings.QWEN_EMBEDDING_MODEL:
+        if not model:
             raise EmbeddingError("QWEN_EMBEDDING_MODEL n'est pas configuré.")
         if not settings.QWEN_EMBEDDING_BASE_URL:
             raise EmbeddingError("QWEN_EMBEDDING_BASE_URL n'est pas configuré.")
@@ -132,12 +133,10 @@ class QwenEmbeddingProvider:
         with ai_call(
             provider="qwen",
             capability="embedding",
-            model=settings.QWEN_EMBEDDING_MODEL,
+            model=model,
         ) as span:
             try:
-                response = self._client.embeddings.create(
-                    model=settings.QWEN_EMBEDDING_MODEL, input=texts
-                )
+                response = self._client.embeddings.create(model=model, input=texts)
             except openai.OpenAIError as exc:
                 _log_api_error("qwen", "embedding", exc)
                 raise EmbeddingError(
@@ -150,7 +149,7 @@ class QwenEmbeddingProvider:
             span.set_attribute("ai.dims", len(vectors[0]) if vectors else 0)
             logger.info(
                 "AI embedding call model=%s provider=qwen duration_ms=%.0f texts=%s dims=%s",
-                settings.QWEN_EMBEDDING_MODEL,
+                model,
                 duration_ms,
                 len(texts),
                 len(vectors[0]) if vectors else 0,
@@ -169,12 +168,11 @@ class QwenVisionProvider:
         prompt = _RECOGNITION_PROMPT.format(recognition_mode=recognition_mode)
         start = time.monotonic()
 
-        with ai_call(
-            provider="qwen", capability="vision", model=settings.QWEN_VL_MODEL
-        ) as span:
+        model = resolve_model("vision", "qwen")
+        with ai_call(provider="qwen", capability="vision", model=model) as span:
             try:
                 response = self._client.chat.completions.create(
-                    model=settings.QWEN_VL_MODEL,
+                    model=model,
                     messages=[
                         {
                             "role": "user",
@@ -206,7 +204,7 @@ class QwenVisionProvider:
             )
             logger.info(
                 "AI vision call model=%s provider=qwen duration_ms=%.0f prompt_tokens=%s completion_tokens=%s",
-                settings.QWEN_VL_MODEL,
+                model,
                 duration_ms,
                 getattr(usage, "prompt_tokens", None),
                 getattr(usage, "completion_tokens", None),
@@ -241,9 +239,8 @@ class QwenTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
-        with ai_call(
-            provider="qwen", capability="tts", model=settings.QWEN_TTS_MODEL
-        ) as span:
+        model = resolve_model("tts", "qwen")
+        with ai_call(provider="qwen", capability="tts", model=model) as span:
             attempt = 0
             while True:
                 attempt += 1
@@ -251,7 +248,7 @@ class QwenTTSProvider:
                     response = self._client.post(
                         "/services/aigc/multimodal-generation/generation",
                         body={
-                            "model": settings.QWEN_TTS_MODEL,
+                            "model": model,
                             "input": {
                                 "text": text,
                                 "voice": settings.QWEN_TTS_VOICE,
@@ -291,7 +288,7 @@ class QwenTTSProvider:
             span.set_attribute("ai.audio_bytes", len(audio))
             logger.info(
                 "AI tts call model=%s provider=qwen duration_ms=%.0f audio_bytes=%s",
-                settings.QWEN_TTS_MODEL,
+                model,
                 duration_ms,
                 len(audio),
             )

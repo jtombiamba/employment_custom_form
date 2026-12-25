@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from django.conf import settings
 
+from apps.aisettings.services.resolver import resolve_model
 from apps.quests.services.providers.base import TTSSynthesisError
 from apps.quests.services.providers.tracing import ai_call
 from apps.quests.services.transcoding import pcm_to_wav
@@ -92,10 +93,11 @@ class OpenRouterTTSProvider:
 
     def synthesize(self, text: str) -> bytes:
         start = time.monotonic()
+        model = resolve_model("tts", "openrouter")
         with ai_call(
             provider="openrouter",
             capability="tts",
-            model=settings.OPENROUTER_TTS_MODEL,
+            model=model,
         ) as span:
             attempt = 0
             while True:
@@ -109,7 +111,7 @@ class OpenRouterTTSProvider:
                         },
                         json=build_openrouter_tts_payload(
                             text=text,
-                            model=settings.OPENROUTER_TTS_MODEL,
+                            model=model,
                             voice=settings.OPENROUTER_TTS_VOICE,
                             response_format=settings.OPENROUTER_TTS_FORMAT,
                             instructions=settings.OPENROUTER_TTS_INSTRUCTIONS,
@@ -176,7 +178,7 @@ class OpenRouterTTSProvider:
             span.set_attribute("ai.audio_bytes", len(audio))
             logger.info(
                 "AI tts call model=%s provider=openrouter duration_ms=%.0f audio_bytes=%s",
-                settings.OPENROUTER_TTS_MODEL,
+                model,
                 duration_ms,
                 len(audio),
             )
