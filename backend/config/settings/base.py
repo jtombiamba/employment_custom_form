@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.quests.apps.QuestsConfig",
     "apps.jobs.apps.JobsConfig",
     "apps.curriculum.apps.CurriculumConfig",
+    "apps.aisettings.apps.AisettingsConfig",
 ]
 
 MIDDLEWARE = [
@@ -257,6 +258,10 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://([a-z0-9\-\_]+[.])*ngrok-free\.dev$",
+]
+
 # Frontend
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
@@ -394,6 +399,15 @@ OPENROUTER_TTS_INSTRUCTIONS = os.getenv("OPENROUTER_TTS_INSTRUCTIONS", "")
 # and merged into ``provider.options``. Other ``speech_metadata`` fields and any
 # remaining generation config are forwarded verbatim to Gemini. JSON-encoded.
 OPENROUTER_TTS_PROVIDER_OPTIONS = _json_env("OPENROUTER_TTS_PROVIDER_OPTIONS", {})
+
+# Runtime AI model overrides: stored in Postgres and mirrored to Redis so the
+# active model can be switched on the fly from the admin without a redeploy.
+# Redis is best-effort — on any failure the resolver falls back to the env-var
+# default. Redis database 3 is used (0-2 are broker/results/TTS rate-limit).
+RUNTIME_CONFIG_ENABLED = os.getenv("RUNTIME_CONFIG_ENABLED", "True") == "True"
+RUNTIME_CONFIG_REDIS_URL = os.getenv("RUNTIME_CONFIG_REDIS_URL", "redis://redis:6379/3")
+RUNTIME_CONFIG_REDIS_PREFIX = os.getenv("RUNTIME_CONFIG_REDIS_PREFIX", "ai:model")
+RUNTIME_CONFIG_CACHE_TTL = float(os.getenv("RUNTIME_CONFIG_CACHE_TTL", "15"))
 
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
