@@ -276,6 +276,14 @@ class TokenUsage(UUIDMixin, TimestampMixin):
         null=True,
         blank=True,
     )
+    owner = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="token_usages",
+        db_column="owner_id",
+        null=True,
+        blank=True,
+    )
     capability = models.CharField(max_length=10, choices=CAPABILITY_CHOICES)
     provider = models.CharField(max_length=20)
     prompt_tokens = models.PositiveIntegerField(default=0)

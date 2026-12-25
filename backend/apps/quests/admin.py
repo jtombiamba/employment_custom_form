@@ -65,10 +65,11 @@ class TokenUsageAdmin(admin.ModelAdmin):
     list_display = (
         "capability",
         "provider",
+        "owner",
         "challenge",
         "total_tokens",
         "estimated_chars",
         "created_at",
     )
     list_filter = ("capability", "provider")
-    search_fields = ("challenge__display_text", "challenge__topic")
+    search_fields = ("challenge__display_text", "challenge__topic", "owner__email")
