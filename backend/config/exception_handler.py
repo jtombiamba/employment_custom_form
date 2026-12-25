@@ -20,7 +20,7 @@ def custom_exception_handler(exc, context):
     if isinstance(exc, InsufficientCreditsError):
         return Response(
             {"detail": exc.detail, "code": exc.default_code},
-            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            status=exc.status_code,
         )
 
     if isinstance(exc, TopupCooldownError):

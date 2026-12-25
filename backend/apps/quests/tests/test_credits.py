@@ -38,11 +38,11 @@ class TestQuestCreationCredits:
         user.refresh_from_db()
         assert user.credits == 99
 
-    def test_create_quest_without_credits_returns_429(self, auth_client, user):
+    def test_create_quest_without_credits_returns_402(self, auth_client, user):
         user.credits = 0
         user.save(update_fields=["credits"])
         resp = auth_client.post("/api/quests/", {"title": "Q"}, format="json")
-        assert resp.status_code == 429
+        assert resp.status_code == 402
         assert resp.data["code"] == "NO_CREDITS"
 
 
@@ -72,7 +72,7 @@ class TestQuestGenerateCredits:
         user.refresh_from_db()
         assert user.credits == 100
 
-    def test_generate_without_credits_returns_429(self, auth_client, user):
+    def test_generate_without_credits_returns_402(self, auth_client, user):
         user.credits = 0
         user.save(update_fields=["credits"])
         resp = auth_client.post(
@@ -80,7 +80,7 @@ class TestQuestGenerateCredits:
             {"grade": "CE1", "subject": "math", "count": 3},
             format="json",
         )
-        assert resp.status_code == 429
+        assert resp.status_code == 402
         assert resp.data["code"] == "NO_CREDITS"
 
 
@@ -109,13 +109,13 @@ class TestDictationCredits:
         user.refresh_from_db()
         assert user.credits == 99
 
-    def test_dictation_without_credits_returns_429(
+    def test_dictation_without_credits_returns_402(
         self, api_client, user, handwriting_version
     ):
         user.credits = 0
         user.save(update_fields=["credits"])
         resp = self._submit_handwriting(api_client, handwriting_version)
-        assert resp.status_code == 429
+        assert resp.status_code == 402
         assert resp.data["code"] == "NO_CREDITS"
 
     def test_auto_fail_does_not_consume_credit(

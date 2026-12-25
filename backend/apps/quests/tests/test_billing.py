@@ -137,3 +137,15 @@ class TestGenerateTokenBilling:
         user.refresh_from_db()
         assert user.credits == 97
         assert TokenUsage.objects.filter(capability="text").count() == 1
+
+    def test_generate_without_credits_returns_402(self, auth_client, user):
+        user.credits = 0
+        user.save(update_fields=["credits"])
+
+        resp = auth_client.post(
+            "/api/quests/generate/",
+            {"grade": "CE1", "subject": "math", "count": 1},
+            format="json",
+        )
+        assert resp.status_code == 402
+        assert resp.data["code"] == "NO_CREDITS"

@@ -24,7 +24,7 @@ TOPUP_COOLDOWN = timedelta(hours=24)
 
 
 class InsufficientCreditsError(APIException):
-    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    status_code = status.HTTP_402_PAYMENT_REQUIRED
     default_detail = "Crédits insuffisants. Rechargez pour continuer."
     default_code = "NO_CREDITS"
 
