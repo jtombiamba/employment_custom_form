@@ -3,6 +3,11 @@ from typing import Any
 from django.conf import settings
 from rest_framework import serializers
 
+from apps.metrics.metrics import (
+    record_challenge_created,
+    record_quest_created,
+    record_quest_version_created,
+)
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 from apps.quests.selectors import get_tts_total_tokens
 
@@ -115,6 +120,7 @@ class ChallengeWriteSerializer(serializers.ModelSerializer):
         challenge = Challenge.objects.create(**validated_data)
         for option_data in options_data:
             ChallengeOption.objects.create(challenge=challenge, **option_data)
+        record_challenge_created(challenge.input_type)
         return challenge
 
     def update(self, instance: Challenge, validated_data: dict[str, Any]) -> Challenge:
@@ -231,6 +237,8 @@ class QuestCreateSerializer(serializers.ModelSerializer):
         validated_data["owner_id"] = self.context["request"].user.id
         quest = super().create(validated_data)
         QuestVersion.objects.create(quest=quest)
+        record_quest_created()
+        record_quest_version_created()
         return quest
 
 

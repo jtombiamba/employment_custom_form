@@ -19,6 +19,10 @@ from apps.accounts.services.credits import (
 )
 from apps.jobs.service import enqueue
 from apps.jobs.tasks import run_due_jobs
+from apps.metrics.metrics import (
+    record_challenges_per_quest,
+    record_quest_version_created,
+)
 from apps.quests.models import Challenge, ChallengeOption, Quest, QuestVersion
 from apps.quests.pagination import QuestPagination
 from apps.quests.permissions import IsDraftVersion, IsQuestOwner
@@ -265,6 +269,7 @@ class QuestVersionCreateView(APIView):
         version = QuestVersion.objects.prefetch_related(_challenges_prefetch()).get(
             id=version.id
         )
+        record_quest_version_created()
         return Response(
             QuestVersionSerializer(version).data, status=status.HTTP_201_CREATED
         )
@@ -329,6 +334,8 @@ class QuestVersionPublishView(APIView):
                     {"challenge_id": str(challenge.id)},
                     max_attempts=10,
                 )
+
+        record_challenges_per_quest(len(version.challenges.all()))
 
         transaction.on_commit(lambda: run_due_jobs.delay())
 

@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException
 
 from apps.accounts import repositories
+from apps.metrics.metrics import record_topup_created
 
 CREDIT_COST_QUEST = 1
 CREDIT_COST_GENERATE = 1
@@ -61,6 +62,7 @@ def topup(user) -> None:
     if retry_after > 0:
         raise TopupCooldownError(retry_after)
     repositories.reset_credits(user)
+    record_topup_created()
 
 
 def _topup_retry_after(user) -> int:

@@ -8,6 +8,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.metrics.metrics import record_attempt, record_playthrough_created
 from apps.quests.models import Attempt
 from apps.quests.repositories import create_playthrough
 from apps.quests.selectors import (
@@ -96,6 +97,7 @@ class PublicPlaythroughCreateView(APIView):
             quest_version=link.quest_version,
             child=link.child,
         )
+        record_playthrough_created()
         return Response({"playthrough_id": str(playthrough.id)})
 
 
@@ -179,6 +181,7 @@ class PublicAttemptSkipView(APIView):
             retry_count=retry_count,
             skipped=True,
         )
+        record_attempt("skipped")
 
         return Response(
             {

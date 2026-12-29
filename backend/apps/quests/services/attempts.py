@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 
 from apps.accounts.services.credits import require_credit
+from apps.metrics.metrics import record_attempt
 from apps.quests.models import Attempt, Challenge, Playthrough
 from apps.quests.selectors import count_previous_attempts
 from apps.quests.services.billing import record_usage
@@ -92,6 +93,7 @@ def submit_attempt(
             points_awarded=points_awarded,
             retry_count=retry_count,
         )
+        record_attempt("correct" if is_correct else "wrong")
 
         if is_correct:
             playthrough.score += points_awarded
