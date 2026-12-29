@@ -112,9 +112,13 @@ services:
   celery_worker:
     image: ${IMAGE_PREFIX:-ghcr.io/owner/repo}-backend:main
     command: celery -A config worker -l info --concurrency=4
-    environment: *common-env
+    environment:
+      <<: *common-env
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
     expose:
       - "9099"
+    tmpfs:
+      - /tmp/prometheus-multiproc
     depends_on:
       - db
       - redis

@@ -130,7 +130,10 @@ Prometheus scrapes two targets:
 - `backend:8000/metrics` — event counters (quests, versions, challenges,
   dictations, top-ups, playthroughs, attempts), AI call duration, circuit
   breaker state, and database-derived metrics (durable jobs, token usage).
-- `celery_worker:9099/metrics` — per-child worker memory (`mem_rss`).
+- `celery_worker:9099/metrics` — per-child worker memory (`mem_rss`) plus
+  in-process metrics (TTS AI call duration, circuit-breaker state) aggregated
+  from the prefork children via `prometheus_client` multiprocess mode
+  (`PROMETHEUS_MULTIPROC_DIR`, mounted as an ephemeral `tmpfs`).
 
 The worker metrics server is started on `worker_ready` in the worker main
 process and is controlled by `METRICS_ENABLED` (default `True`) and

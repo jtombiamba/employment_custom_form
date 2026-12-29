@@ -110,15 +110,20 @@ registering it in `providers/__init__.py`.
   collectors), `views.py` (`/metrics`), `worker.py` (worker `/metrics` server).
 - The web process serves `GET /metrics` (event counters + `BusinessMetricsCollector`,
   which derives durable-job and token-usage metrics from Postgres via
-  `apps/jobs/selectors.py` / `apps.quests/selectors.py` — never touch the ORM
+  `apps/jobs/selectors.py` / `apps/quests/selectors.py` — never touch the ORM
   directly). The Celery worker main process serves `CELERY_METRICS_PORT`
-  (`9099`) with `WorkerMemoryCollector` (per-child `mem_rss`). Both are gated by
+  (`9099`) with `WorkerMemoryCollector` (per-child `mem_rss`) and, when
+  `PROMETHEUS_MULTIPROC_DIR` is set, a `MultiProcessCollector` aggregating the
+  prefork children's in-process metrics (so worker-side TTS `ai_call` duration
+  and the TTS circuit-breaker state are scraped). Both endpoints are gated by
   `METRICS_ENABLED`.
 - Creation/engagement events (quests, versions, challenges, dictations, top-ups,
   playthroughs, attempts) are recorded at the write points; AI call duration and
-  circuit-breaker state are recorded in the provider layer. Note: worker-side
-  TTS calls are not reflected in the web-only `kids_ai_call_duration_seconds`
-  / `kids_circuit_breaker_state` gauges.
+  circuit-breaker state are recorded in the provider layer. Worker-side TTS
+  `ai_call` duration and TTS circuit-breaker state are exposed on the worker
+  endpoint via multiprocess mode; the web-only
+  `kids_ai_call_duration_seconds`/`kids_circuit_breaker_state` series cover
+  text + vision.
 
 ## RAG / curriculum
 

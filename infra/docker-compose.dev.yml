@@ -86,8 +86,11 @@ services:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
     expose:
       - "9099"
+    tmpfs:
+      - /tmp/prometheus-multiproc
     depends_on:
       - db
       - redis
