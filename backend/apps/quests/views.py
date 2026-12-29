@@ -55,6 +55,7 @@ from apps.quests.services.report import (
     serialize_topics,
 )
 from apps.quests.services.usage_summary import build_usage_summary
+from config.tracing import set_span_attribute
 
 
 def _challenges_prefetch() -> Prefetch:
@@ -461,6 +462,11 @@ class QuestGenerateView(APIView):
         serializer = QuestGenerateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+
+        set_span_attribute("api.endpoint", "quest.generate")
+        set_span_attribute("api.grade", data["grade"])
+        set_span_attribute("api.subject", data["subject"])
+        set_span_attribute("api.count", data["count"])
 
         require_credit(request.user.id)
         try:

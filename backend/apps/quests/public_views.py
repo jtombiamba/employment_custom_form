@@ -22,6 +22,7 @@ from apps.quests.services.recognize import (
     HandwritingRecognitionError,
     VisionUnavailable,
 )
+from config.tracing import set_span_attribute
 
 
 class AttemptSubmitSerializer(serializers.Serializer):
@@ -106,11 +107,17 @@ class PublicAttemptSubmitView(APIView):
         serializer = AttemptSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        set_span_attribute("api.endpoint", "attempt.submit")
+        set_span_attribute("api.playthrough_id", str(playthrough_id))
+
         challenge = get_challenge(
             playthrough, serializer.validated_data["challenge_id"]
         )
         if challenge is None:
             raise NotFound("Défi introuvable.")
+
+        set_span_attribute("api.challenge_id", str(challenge.id))
+        set_span_attribute("api.input_type", challenge.input_type)
 
         try:
             result = submit_attempt(
