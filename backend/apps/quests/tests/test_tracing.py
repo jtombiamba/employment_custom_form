@@ -128,3 +128,8 @@ def test_instrument_redis_swallows_missing_driver(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", boom)
 
     assert tracing._instrument_redis() is None
+
+
+def test_set_span_attribute_is_noop_without_recording_span(monkeypatch):
+    monkeypatch.delenv(tracing._ENDPOINT_ENV, raising=False)
+    assert tracing.set_span_attribute("service.foo", "bar") is None

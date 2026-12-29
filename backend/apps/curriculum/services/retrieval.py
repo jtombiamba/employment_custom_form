@@ -7,6 +7,7 @@ from django.conf import settings
 
 from apps.curriculum import selectors
 from apps.curriculum.services.embedding import embed_texts
+from config.tracing import service_span
 
 logger = logging.getLogger(__name__)
 
@@ -56,15 +57,26 @@ def retrieve_context(
     if not chunks:
         return []
 
-    try:
-        query_vector = embed_texts([build_query(subject, topic)])[0]
-    except Exception:
-        logger.exception("RAG embedding failed; generating without context")
-        return []
+    with service_span(
+        "service.retrieve_context",
+        attributes={
+            "service.grade": grade,
+            "service.cycle": cycle,
+            "service.subject": subject,
+            "service.topic": topic,
+        },
+    ) as span:
+        try:
+            query_vector = embed_texts([build_query(subject, topic)])[0]
+        except Exception:
+            logger.exception("RAG embedding failed; generating without context")
+            return []
 
-    limit = top_k or getattr(settings, "AI_RAG_TOP_K", 4)
-    entries = [(chunk.text, chunk.embedding) for chunk in chunks]
-    return rank_entries(entries, query_vector, limit)
+        limit = top_k or getattr(settings, "AI_RAG_TOP_K", 4)
+        entries = [(chunk.text, chunk.embedding) for chunk in chunks]
+        passages = rank_entries(entries, query_vector, limit)
+        span.set_attribute("service.passages", len(passages))
+        return passages
 
 
 def rank_entries(

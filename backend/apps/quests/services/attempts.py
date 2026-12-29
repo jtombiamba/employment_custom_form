@@ -16,6 +16,7 @@ from apps.quests.services.providers import provider_name
 from apps.quests.services.recognize import recognize
 from apps.quests.services.usage import Usage
 from apps.quests.types import AttemptResult
+from config.tracing import service_span
 
 logger = logging.getLogger(__name__)
 
@@ -43,61 +44,73 @@ def submit_attempt(
     """
     retry_count = count_previous_attempts(playthrough, challenge)
 
-    if challenge.input_type in IMAGE_INPUT_TYPES and retry_count >= MAX_ATTEMPTS:
-        return _auto_fail(playthrough, challenge)
+    with service_span(
+        "service.submit_attempt",
+        attributes={
+            "service.challenge_id": str(challenge.id),
+            "service.input_type": challenge.input_type,
+            "service.retry_count": retry_count,
+        },
+    ) as span:
+        if challenge.input_type in IMAGE_INPUT_TYPES and retry_count >= MAX_ATTEMPTS:
+            span.set_attribute("service.auto_failed", True)
+            return _auto_fail(playthrough, challenge)
 
-    transcribed_text = None
-    image_bytes = None
+        transcribed_text = None
+        image_bytes = None
 
-    if challenge.input_type in IMAGE_INPUT_TYPES:
-        if image is None:
-            raise ImageRequiredError("Une image manuscrite est requise.")
-        if image.size > MAX_IMAGE_BYTES:
-            raise ImageTooLargeError("L'image est trop lourde (2 Mo maximum).")
-        image_bytes = image.read()
-        require_credit(playthrough.quest.owner_id)
-        result = recognize(
-            image_bytes,
-            recognition_mode=challenge.recognition_mode,
-            expected_answer=challenge.expected_answer,
-        )
-        transcribed_text = result["transcribed_text"]
-        answer = transcribed_text
-        record_usage(
+        if challenge.input_type in IMAGE_INPUT_TYPES:
+            if image is None:
+                raise ImageRequiredError("Une image manuscrite est requise.")
+            if image.size > MAX_IMAGE_BYTES:
+                raise ImageTooLargeError("L'image est trop lourde (2 Mo maximum).")
+            image_bytes = image.read()
+            require_credit(playthrough.quest.owner_id)
+            result = recognize(
+                image_bytes,
+                recognition_mode=challenge.recognition_mode,
+                expected_answer=challenge.expected_answer,
+            )
+            transcribed_text = result["transcribed_text"]
+            answer = transcribed_text
+            record_usage(
+                challenge=challenge,
+                capability="vision",
+                provider=provider_name("vision"),
+                usage=Usage(),
+                owner_id=playthrough.quest.owner_id,
+            )
+
+        is_correct = grade_answer(challenge, answer)
+        points_awarded = challenge.points if is_correct else 0
+
+        attempt = Attempt.objects.create(
+            playthrough=playthrough,
             challenge=challenge,
-            capability="vision",
-            provider=provider_name("vision"),
-            usage=Usage(),
-            owner_id=playthrough.quest.owner_id,
+            is_correct=is_correct,
+            answered_value=answer,
+            points_awarded=points_awarded,
+            retry_count=retry_count,
         )
 
-    is_correct = grade_answer(challenge, answer)
-    points_awarded = challenge.points if is_correct else 0
+        if is_correct:
+            playthrough.score += points_awarded
+            playthrough.save(update_fields=["score"])
 
-    attempt = Attempt.objects.create(
-        playthrough=playthrough,
-        challenge=challenge,
-        is_correct=is_correct,
-        answered_value=answer,
-        points_awarded=points_awarded,
-        retry_count=retry_count,
-    )
+        if image_bytes is not None:
+            _store_image_best_effort(attempt, image_bytes)
 
-    if is_correct:
-        playthrough.score += points_awarded
-        playthrough.save(update_fields=["score"])
+        span.set_attribute("service.is_correct", is_correct)
+        span.set_attribute("service.points", points_awarded)
 
-    if image_bytes is not None:
-        _store_image_best_effort(attempt, image_bytes)
-
-    return {
-        "is_correct": is_correct,
-        "points_awarded": points_awarded,
-        "score": playthrough.score,
-        "transcribed_text": transcribed_text,
-        "correct_answer": challenge.expected_answer if not is_correct else None,
-        "feedback": CORRECT_FEEDBACK if is_correct else WRONG_FEEDBACK,
-    }
+        return {
+            "is_correct": is_correct,
+            "points_awarded": points_awarded,
+            "score": playthrough.score,
+            "transcribed_text": transcribed_text,
+            "correct_answer": challenge.expected_answer if not is_correct else None,
+            "feedback": CORRECT_FEEDBACK if is_correct else WRONG_FEEDBACK,
+        }
 
 
 def _auto_fail(playthrough: Playthrough, challenge: Challenge) -> AttemptResult:

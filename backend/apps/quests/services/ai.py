@@ -10,6 +10,7 @@ from apps.quests.services.providers import get_provider, provider_name
 from apps.quests.services.providers.base import CircuitOpenError, QuestGenerationError
 from apps.quests.services.providers.breaker import get_breaker
 from apps.quests.services.usage import GenerationResult
+from config.tracing import service_span
 
 __all__ = ["QuestGenerationError", "generate_challenges"]
 
@@ -28,49 +29,65 @@ def generate_challenges(
         topic,
         count,
     )
-    context = _retrieve_context(provider, grade, subject, topic)
-    start = time.monotonic()
-    try:
-        breaker = get_breaker("text", provider)
-        if breaker is None:
-            result = get_provider("text").generate_challenges(
-                grade=grade,
-                subject=subject,
-                topic=topic,
-                count=count,
-                context=context or None,
+    with service_span(
+        "service.generate_challenges",
+        attributes={
+            "service.provider": provider,
+            "service.grade": grade,
+            "service.subject": subject,
+            "service.topic": topic,
+            "service.count": count,
+        },
+    ) as span:
+        context = _retrieve_context(provider, grade, subject, topic)
+        start = time.monotonic()
+        try:
+            breaker = get_breaker("text", provider)
+            if breaker is None:
+                result = get_provider("text").generate_challenges(
+                    grade=grade,
+                    subject=subject,
+                    topic=topic,
+                    count=count,
+                    context=context or None,
+                )
+            else:
+                result = breaker.call(
+                    get_provider("text").generate_challenges,
+                    grade=grade,
+                    subject=subject,
+                    topic=topic,
+                    count=count,
+                    context=context or None,
+                )
+        except CircuitOpenError as exc:
+            logger.warning(
+                "AI text request blocked by open circuit provider=%s", provider
             )
-        else:
-            result = breaker.call(
-                get_provider("text").generate_challenges,
-                grade=grade,
-                subject=subject,
-                topic=topic,
-                count=count,
-                context=context or None,
+            raise QuestGenerationError(
+                "Service d'IA temporairement indisponible."
+            ) from exc
+        except QuestGenerationError:
+            logger.exception(
+                "AI text request failed provider=%s grade=%s subject=%s topic=%s count=%s",
+                provider,
+                grade,
+                subject,
+                topic,
+                count,
             )
-    except CircuitOpenError as exc:
-        logger.warning("AI text request blocked by open circuit provider=%s", provider)
-        raise QuestGenerationError("Service d'IA temporairement indisponible.") from exc
-    except QuestGenerationError:
-        logger.exception(
-            "AI text request failed provider=%s grade=%s subject=%s topic=%s count=%s",
+            raise
+        duration_ms = (time.monotonic() - start) * 1000
+        span.set_attribute("service.challenges", len(result.challenges))
+        span.set_attribute("service.tokens", result.usage.total_tokens)
+        logger.info(
+            "AI text request succeeded provider=%s challenges=%s tokens=%s duration_ms=%.0f",
             provider,
-            grade,
-            subject,
-            topic,
-            count,
+            len(result.challenges),
+            result.usage.total_tokens,
+            duration_ms,
         )
-        raise
-    duration_ms = (time.monotonic() - start) * 1000
-    logger.info(
-        "AI text request succeeded provider=%s challenges=%s tokens=%s duration_ms=%.0f",
-        provider,
-        len(result.challenges),
-        result.usage.total_tokens,
-        duration_ms,
-    )
-    return result
+        return result
 
 
 def _retrieve_context(provider: str, grade: str, subject: str, topic: str) -> list[str]:

@@ -13,8 +13,17 @@ from __future__ import annotations
 
 import logging
 import os
+import time
+from collections.abc import Generator
+from contextlib import contextmanager
+
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, Status, StatusCode
 
 logger = logging.getLogger(__name__)
+
+_SERVICE_TRACER_NAME = "apps.services"
+_SERVICE_TRACER = trace.get_tracer(_SERVICE_TRACER_NAME)
 
 _ENDPOINT_ENV = "OTEL_EXPORTER_OTLP_ENDPOINT"
 _SERVICE_ENV = "OTEL_SERVICE_NAME"
@@ -46,6 +55,47 @@ def correlation_id() -> str | None:
     except ImportError:  # pragma: no cover - django-guid is always installed
         return None
     return get_guid()
+
+
+@contextmanager
+def service_span(
+    name: str, *, attributes: dict | None = None
+) -> Generator[object, None, None]:
+    """Open an INTERNAL span around a service-layer operation.
+
+    Mirrors :func:`apps.quests.services.providers.tracing.ai_call` but for local
+    orchestration (not external calls): stamps the correlation ID, records the
+    duration and, on error, the exception and error status. Yields the span so
+    callers can attach result-specific attributes (counts, outcomes).
+
+    Safe to call when tracing is disabled: the underlying tracer is a no-op and
+    ``get_current_span`` returns a non-recording span.
+    """
+    with _SERVICE_TRACER.start_as_current_span(name, kind=SpanKind.INTERNAL) as span:
+        if attributes:
+            for key, value in attributes.items():
+                span.set_attribute(key, value)
+        guid = correlation_id()
+        if guid:
+            span.set_attribute("correlation_id", guid)
+        start = time.monotonic()
+        try:
+            yield span
+        except Exception as exc:
+            span.record_exception(exc)
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+        finally:
+            span.set_attribute(
+                "service.duration_ms", round((time.monotonic() - start) * 1000, 3)
+            )
+
+
+def set_span_attribute(key: str, value) -> None:
+    """Set an attribute on the current span, no-op when nothing is recording."""
+    span = trace.get_current_span()
+    if span.is_recording():
+        span.set_attribute(key, value)
 
 
 def init_tracing(service: str = _DEFAULT_SERVICE) -> None:

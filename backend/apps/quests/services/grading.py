@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from apps.quests.models import Challenge
+from config.tracing import service_span
 
 
 def normalize(answer: Any) -> str:
@@ -24,6 +25,19 @@ def grade_answer(challenge: Challenge, answer: str) -> bool:
 
     Supports exact match, accepted aliases, and numeric normalization.
     """
+    with service_span(
+        "service.grade_answer",
+        attributes={
+            "service.input_type": challenge.input_type,
+            "service.recognition_mode": challenge.recognition_mode,
+        },
+    ) as span:
+        is_correct = _grade(challenge, answer)
+        span.set_attribute("service.is_correct", is_correct)
+        return is_correct
+
+
+def _grade(challenge: Challenge, answer: str) -> bool:
     expected = challenge.expected_answer
     answer = normalize(answer)
     expected_norm = normalize(expected)
