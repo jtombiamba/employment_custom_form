@@ -515,3 +515,101 @@ test("parent generates quest challenges with the magic builder", async ({ page }
   const cards = page.getByRole("listitem").filter({ hasText: "Clavier numérique" });
   await expect(cards).toHaveCount(8);
 });
+
+test("child types a decimal answer on the number pad for a higher grade", async ({ page }) => {
+  const runId = Date.now();
+  const email = `decimal+${runId}@example.com`;
+
+  await register(page, email);
+
+  await page.locator("#quest-title").fill("Décimaux");
+  await page.locator("#quest-grade").selectOption("CM1");
+  const createResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  await createResp;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Décimaux" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+    await page.locator("#ch-display").fill("Combien font 5 divisé par 2 ?");
+    await page.locator("#ch-answer").fill("2,5");
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  const pin = await publishAndGetPin(page);
+
+  const kidPage = await page.context().newPage();
+  await kidPage.goto(`/play/${pin}`);
+  await expect(kidPage.getByText("Combien font 5 divisé par 2 ?")).toBeVisible();
+
+  await kidPage.getByRole("button", { name: "2", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Virgule décimale" }).click();
+  await kidPage.getByRole("button", { name: "5", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+
+  await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
+});
+
+test("number pad hides the decimal delimiter for lower grades", async ({ page }) => {
+  const runId = Date.now();
+  const email = `integer+${runId}@example.com`;
+
+  await register(page, email);
+
+  await page.locator("#quest-title").fill("Entiers");
+  await page.locator("#quest-grade").selectOption("CP");
+  const createResp = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/quests/"),
+  );
+  await page.getByRole("button", { name: "Créer la quête" }).click();
+  await createResp;
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Entiers" })
+    .getByRole("link", { name: "Modifier" })
+    .click();
+  await page.waitForURL("**/quests/**");
+
+  {
+    const postResp = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "+ Clavier numérique" }).click();
+    await postResp;
+    await page.locator("#ch-display").fill("Combien font 2 + 2 ?");
+    await page.locator("#ch-answer").fill("4");
+    const patchResp = page.waitForResponse(
+      (r) => r.request().method() === "PATCH" && r.url().includes("/challenges/"),
+    );
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await patchResp;
+  }
+
+  const pin = await publishAndGetPin(page);
+
+  const kidPage = await page.context().newPage();
+  await kidPage.goto(`/play/${pin}`);
+  await expect(kidPage.getByText("Combien font 2 + 2 ?")).toBeVisible();
+
+  await expect(kidPage.getByRole("button", { name: "Virgule décimale" })).toHaveCount(0);
+  await kidPage.getByRole("button", { name: "4", exact: true }).click();
+  await kidPage.getByRole("button", { name: "Valider" }).click();
+  await expect(kidPage.getByText("Bravo !")).toBeVisible({ timeout: 5000 });
+});
