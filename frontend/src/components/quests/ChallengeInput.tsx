@@ -16,6 +16,7 @@ interface ChallengeInputProps {
   onNumberChange: (value: string) => void;
   onSubmitAnswer: (answer: string) => void;
   onRecognize: (imageBlob: Blob) => void;
+  allowDecimal?: boolean;
 }
 
 export function ChallengeInput({
@@ -28,6 +29,7 @@ export function ChallengeInput({
   onNumberChange,
   onSubmitAnswer,
   onRecognize,
+  allowDecimal,
 }: ChallengeInputProps) {
   const [inputMode, setInputMode] = useState<"camera" | "pad">("pad");
 
@@ -85,6 +87,7 @@ export function ChallengeInput({
       onChange={onNumberChange}
       onSubmit={() => onSubmitAnswer(numberValue)}
       disabled={isSubmitting}
+      allowDecimal={allowDecimal}
     />
   );
 }

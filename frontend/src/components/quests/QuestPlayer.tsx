@@ -5,6 +5,7 @@ import type { CompletionResult, PublicChallenge, PublicQuest } from "../../types
 import { useQuestAudio } from "../../hooks/useQuestAudio";
 import { extractApiError } from "../../utils/errors";
 import { resolveMediaUrl } from "../../utils/runtimeConfig";
+import { gradeAllowsDecimals } from "../../utils/grades";
 import { remainingAttempts } from "../../utils/attemptLimit";
 import { ChallengeInput } from "./ChallengeInput";
 import { CompletionView } from "./CompletionView";
@@ -233,6 +234,7 @@ export function QuestPlayer() {
               onNumberChange={setNumberValue}
               onSubmitAnswer={handleSubmit}
               onRecognize={handleRecognize}
+              allowDecimal={gradeAllowsDecimals(quest.target_grade)}
             />
 
             {transcribedText && (
