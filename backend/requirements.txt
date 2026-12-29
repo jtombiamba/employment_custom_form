@@ -20,3 +20,5 @@ opentelemetry-instrumentation-django>=0.50b0,<1.0
 opentelemetry-instrumentation-celery>=0.50b0,<1.0
 opentelemetry-instrumentation-psycopg2>=0.50b0,<1.0
 opentelemetry-instrumentation-redis>=0.50b0,<1.0
+prometheus-client>=0.20,<1.0
+psutil>=5.9,<8.0
