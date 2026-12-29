@@ -62,6 +62,7 @@ def init_tracing(service: str = _DEFAULT_SERVICE) -> None:
     _configure_provider(endpoint, service_name(service))
     _instrument_django()
     _instrument_celery()
+    _instrument_db()
     _INITIALIZED = True
     logger.info(
         "OpenTelemetry tracing enabled service=%s endpoint=%s", service, endpoint
@@ -111,6 +112,36 @@ def _instrument_celery() -> None:
     except Exception as exc:  # noqa: BLE001
         logger.warning("Celery instrumentation failed: %s", exc)
     _connect_celery_correlation()
+
+
+def _instrument_db() -> None:
+    """Instrument database drivers so queries emit CLIENT spans.
+
+    Postgres (psycopg2) spans carry ``db.system``, the operation name (SELECT,
+    INSERT, ...), and the affected table. Redis spans cover the broker, rate
+    limiting, and runtime-config traffic. Each driver is instrumented
+    independently so a missing driver never disables the others.
+    """
+    _instrument_psycopg2()
+    _instrument_redis()
+
+
+def _instrument_psycopg2() -> None:
+    try:
+        from opentelemetry.instrumentation.psycopg2 import Psycopg2Instrumentor
+
+        Psycopg2Instrumentor().instrument()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("psycopg2 instrumentation failed: %s", exc)
+
+
+def _instrument_redis() -> None:
+    try:
+        from opentelemetry.instrumentation.redis import RedisInstrumentor
+
+        RedisInstrumentor().instrument()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("redis instrumentation failed: %s", exc)
 
 
 def _connect_celery_correlation() -> None:

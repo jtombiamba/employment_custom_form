@@ -42,6 +42,9 @@ def test_init_tracing_configures_provider_and_instruments(monkeypatch):
     monkeypatch.setattr(
         tracing, "_instrument_celery", lambda: called.setdefault("celery", True)
     )
+    monkeypatch.setattr(
+        tracing, "_instrument_db", lambda: called.setdefault("db", True)
+    )
 
     tracing.init_tracing("kids-learning-game-worker")
 
@@ -49,6 +52,7 @@ def test_init_tracing_configures_provider_and_instruments(monkeypatch):
     assert called["service"] == "kids-learning-game-worker"
     assert called["django"] is True
     assert called["celery"] is True
+    assert called["db"] is True
     assert tracing._INITIALIZED is True
 
 
@@ -78,3 +82,49 @@ def test_service_name_default_and_override(monkeypatch):
     assert tracing.service_name("fallback") == "fallback"
     monkeypatch.setenv(tracing._SERVICE_ENV, "explicit")
     assert tracing.service_name("fallback") == "explicit"
+
+
+def test_instrument_db_instruments_both_drivers(monkeypatch):
+    called = {}
+
+    monkeypatch.setattr(
+        tracing, "_instrument_psycopg2", lambda: called.setdefault("psycopg2", True)
+    )
+    monkeypatch.setattr(
+        tracing, "_instrument_redis", lambda: called.setdefault("redis", True)
+    )
+
+    tracing._instrument_db()
+
+    assert called["psycopg2"] is True
+    assert called["redis"] is True
+
+
+def test_instrument_psycopg2_swallows_missing_driver(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def boom(name, *args, **kwargs):
+        if name == "opentelemetry.instrumentation.psycopg2":
+            raise ImportError("psycopg2 instrumentation unavailable")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", boom)
+
+    assert tracing._instrument_psycopg2() is None
+
+
+def test_instrument_redis_swallows_missing_driver(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def boom(name, *args, **kwargs):
+        if name == "opentelemetry.instrumentation.redis":
+            raise ImportError("redis instrumentation unavailable")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", boom)
+
+    assert tracing._instrument_redis() is None
