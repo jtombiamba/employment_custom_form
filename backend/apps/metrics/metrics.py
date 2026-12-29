@@ -52,6 +52,7 @@ CIRCUIT_BREAKER_STATE = Gauge(
     "kids_circuit_breaker_state",
     "Circuit breaker state: 0=closed, 1=open, 2=half-open.",
     ["capability", "provider"],
+    multiprocess_mode="max",
 )
 
 
