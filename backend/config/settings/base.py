@@ -409,6 +409,12 @@ RUNTIME_CONFIG_REDIS_URL = os.getenv("RUNTIME_CONFIG_REDIS_URL", "redis://redis:
 RUNTIME_CONFIG_REDIS_PREFIX = os.getenv("RUNTIME_CONFIG_REDIS_PREFIX", "ai:model")
 RUNTIME_CONFIG_CACHE_TTL = float(os.getenv("RUNTIME_CONFIG_CACHE_TTL", "15"))
 
+# Prometheus metrics
+# Expose the ``/metrics`` endpoint on the web process and a dedicated
+# ``/metrics`` HTTP server on the Celery worker (process/child memory only).
+METRICS_ENABLED = os.getenv("METRICS_ENABLED", "True") == "True"
+CELERY_METRICS_PORT = int(os.getenv("CELERY_METRICS_PORT", "9099"))
+
 # Celery
 CELERY_BROKER_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")

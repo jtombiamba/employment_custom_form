@@ -144,6 +144,24 @@ def get_owner_usage_rows(owner_id) -> list[TokenUsage]:
     return list(TokenUsage.objects.filter(owner_id=owner_id).order_by("-created_at"))
 
 
+def token_usage_metrics() -> list[dict]:
+    """Return aggregated AI usage per ``(capability, provider)``.
+
+    Each row carries the call count and summed token columns so metric
+    collectors can expose counters without running their own aggregation.
+    """
+    return list(
+        TokenUsage.objects.values("capability", "provider")
+        .annotate(
+            calls=Count("id"),
+            tokens=Sum("total_tokens"),
+            prompt_tokens=Sum("prompt_tokens"),
+            completion_tokens=Sum("completion_tokens"),
+        )
+        .order_by("capability", "provider")
+    )
+
+
 def challenge_has_tts_usage(challenge: Challenge) -> bool:
     """Return True when TTS usage has already been recorded for ``challenge``."""
     return TokenUsage.objects.filter(challenge=challenge, capability="tts").exists()

@@ -2,8 +2,10 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.accounts.views import ContactView
+from apps.metrics.views import metrics_view
 
 urlpatterns = [
+    path("metrics", metrics_view, name="metrics"),
     path("admin/", admin.site.urls),
     path("api/contact/", ContactView.as_view(), name="contact"),
     path("api/auth/", include("apps.accounts.urls")),
