@@ -12,6 +12,7 @@ from typing import Any
 
 from django.conf import settings
 
+from apps.metrics.metrics import set_circuit_breaker_state
 from apps.quests.services.providers.base import CircuitOpenError
 
 logger = logging.getLogger(__name__)
@@ -31,13 +32,28 @@ class CircuitBreaker:
     """``closed -> open -> half-open`` state machine."""
 
     def __init__(
-        self, key: str, *, failure_threshold: int, cooldown_seconds: int
+        self,
+        key: str,
+        *,
+        failure_threshold: int,
+        cooldown_seconds: int,
+        capability: str | None = None,
+        provider: str | None = None,
     ) -> None:
         self.key = key
+        self.capability = capability
+        self.provider = provider
         self.failure_threshold = failure_threshold
         self.cooldown_seconds = cooldown_seconds
         self._failure_count = 0
         self._opened_at: float | None = None
+        self._set_state(0)
+
+    def _set_state(self, state: int) -> None:
+        """Publish the breaker state (only for breakers created via get_breaker)."""
+        if self.capability is None or self.provider is None:
+            return
+        set_circuit_breaker_state(self.capability, self.provider, state)
 
     def _cooldown_elapsed(self) -> bool:
         return (
@@ -49,6 +65,8 @@ class CircuitBreaker:
         if self._opened_at is not None and not self._cooldown_elapsed():
             raise CircuitOpenError(f"Circuit open: {self.key}")
         # Closed or half-open (cooldown elapsed): allow the call as a probe.
+        if self._opened_at is not None:
+            self._set_state(2)
         self._opened_at = None
         try:
             result = func(*args, **kwargs)
@@ -63,6 +81,7 @@ class CircuitBreaker:
         self._failure_count += 1
         if self._failure_count >= self.failure_threshold:
             self._opened_at = time.monotonic()
+            self._set_state(1)
             logger.warning(
                 "Circuit opened key=%s failures=%d", self.key, self._failure_count
             )
@@ -70,6 +89,7 @@ class CircuitBreaker:
     def record_success(self) -> None:
         self._failure_count = 0
         self._opened_at = None
+        self._set_state(0)
 
 
 def get_breaker(capability: str, provider: str) -> CircuitBreaker | None:
@@ -89,6 +109,8 @@ def get_breaker(capability: str, provider: str) -> CircuitBreaker | None:
             key=f"{capability}/{provider}",
             failure_threshold=failure_threshold,
             cooldown_seconds=cooldown_seconds,
+            capability=capability,
+            provider=provider,
         )
         _BREAKERS[key] = breaker
     return breaker

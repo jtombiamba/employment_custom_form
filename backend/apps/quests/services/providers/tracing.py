@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from opentelemetry import trace
 from opentelemetry.trace import Span, SpanKind, Status, StatusCode
 
+from apps.metrics.metrics import record_ai_call_duration
 from config.tracing import correlation_id
 
 _TRACER = trace.get_tracer("apps.quests.services.providers")
@@ -48,7 +49,7 @@ def ai_call(
             span.set_status(Status(StatusCode.ERROR))
             raise
         finally:
+            duration_ms = round((time.monotonic() - start) * 1000, 3)
             span.set_attribute("ai.status", status)
-            span.set_attribute(
-                "ai.duration_ms", round((time.monotonic() - start) * 1000, 3)
-            )
+            span.set_attribute("ai.duration_ms", duration_ms)
+            record_ai_call_duration(capability, provider, duration_ms / 1000)
