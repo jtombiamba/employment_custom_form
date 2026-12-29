@@ -101,7 +101,24 @@ registering it in `providers/__init__.py`.
   span with `ai.provider`, `ai.capability`, `ai.model`, `correlation_id`,
   duration, tokens, and error status.
 - Local observability stack: `infra/docker-compose.observability.yml` (Tempo,
-  Loki, Promtail, Grafana on http://localhost:3001). See `infra/README.md`.
+  Loki, Promtail, Prometheus, Grafana on http://localhost:3001). See `infra/README.md`.
+
+## Metrics (Prometheus)
+
+- Metrics live in `apps/metrics/` (plain package, not a Django app):
+  `metrics.py` (event counters + record helpers), `collectors.py` (scrape-time
+  collectors), `views.py` (`/metrics`), `worker.py` (worker `/metrics` server).
+- The web process serves `GET /metrics` (event counters + `BusinessMetricsCollector`,
+  which derives durable-job and token-usage metrics from Postgres via
+  `apps/jobs/selectors.py` / `apps.quests/selectors.py` — never touch the ORM
+  directly). The Celery worker main process serves `CELERY_METRICS_PORT`
+  (`9099`) with `WorkerMemoryCollector` (per-child `mem_rss`). Both are gated by
+  `METRICS_ENABLED`.
+- Creation/engagement events (quests, versions, challenges, dictations, top-ups,
+  playthroughs, attempts) are recorded at the write points; AI call duration and
+  circuit-breaker state are recorded in the provider layer. Note: worker-side
+  TTS calls are not reflected in the web-only `kids_ai_call_duration_seconds`
+  / `kids_circuit_breaker_state` gauges.
 
 ## RAG / curriculum
 

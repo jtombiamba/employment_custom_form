@@ -70,9 +70,25 @@ services:
     depends_on:
       - loki
       - tempo
+      - prometheus
+    restart: unless-stopped
+
+  prometheus:
+    build:
+      context: ./observability/prometheus
+      dockerfile: Dockerfile
+    container_name: kids-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - prometheus_data:/prometheus
+    expose:
+      - "9090"
     restart: unless-stopped
 
 volumes:
   tempo_data:
   loki_data:
   grafana_data:
+  prometheus_data:

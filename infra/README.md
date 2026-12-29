@@ -104,11 +104,11 @@ Because the entrypoint runs for every service built from the backend image
 (`backend`, `celery_worker`, `celery_beat`), the database wait also protects the
 Celery services from starting before PostgreSQL is ready.
 
-## Observability (traces & logs)
+## Observability (traces, logs & metrics)
 
-A Grafana LGTM stack (Tempo + Loki + Promtail + Grafana) ships traces and logs
-locally. Backend traces are exported via OpenTelemetry (OTLP/HTTP) only when
-`OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+A Grafana LGTM stack (Tempo + Loki + Promtail + Prometheus + Grafana) ships
+traces, logs, and Prometheus metrics locally. Backend traces are exported via
+OpenTelemetry (OTLP/HTTP) only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
 ```bash
 # Start the app and the observability stack together:
@@ -120,11 +120,27 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318 \
 Or set `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` in `infra/.env`.
 
 Grafana is exposed at http://localhost:3001 (anonymous, local only) with the
-Loki (logs) and Tempo (traces) datasources and an "AI Provider Observability"
-dashboard. Traces flow: Django/Celery spans → Tempo (`:4318`); logs flow:
-container stdout → Promtail → Loki. Each AI provider call emits an
-`ai.<capability>.call` span tagged with `correlation_id`, so a request trace can
-be joined to its logs by that ID.
+Prometheus (metrics), Loki (logs), and Tempo (traces) datasources and an
+"AI Provider Observability" + "Business Metrics" dashboard.
+
+### Metrics
+
+Prometheus scrapes two targets:
+
+- `backend:8000/metrics` — event counters (quests, versions, challenges,
+  dictations, top-ups, playthroughs, attempts), AI call duration, circuit
+  breaker state, and database-derived metrics (durable jobs, token usage).
+- `celery_worker:9099/metrics` — per-child worker memory (`mem_rss`).
+
+The worker metrics server is started on `worker_ready` in the worker main
+process and is controlled by `METRICS_ENABLED` (default `True`) and
+`CELERY_METRICS_PORT` (default `9099`). The web endpoint is served under
+`/metrics` and gated by the same `METRICS_ENABLED` flag.
+
+Traces flow: Django/Celery spans → Tempo (`:4318`); logs flow: container stdout
+→ Promtail → Loki. Each AI provider call emits an `ai.<capability>.call` span
+tagged with `correlation_id`, so a request trace can be joined to its logs by
+that ID.
 
 ## Production
 

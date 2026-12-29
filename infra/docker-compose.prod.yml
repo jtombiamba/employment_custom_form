@@ -113,6 +113,8 @@ services:
     image: ${IMAGE_PREFIX:-ghcr.io/owner/repo}-backend:main
     command: celery -A config worker -l info --concurrency=4
     environment: *common-env
+    expose:
+      - "9099"
     depends_on:
       - db
       - redis
