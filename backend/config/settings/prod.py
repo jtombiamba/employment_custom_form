@@ -1,4 +1,4 @@
-from .base import *
+from config.settings.base import *
 
 DEBUG = False
 

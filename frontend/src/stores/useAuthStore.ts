@@ -30,6 +30,8 @@ interface AuthState {
   }) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
+  setUser: (user: User) => void;
+  refreshUser: () => Promise<void>;
   setAuthModalOpen: (open: boolean) => void;
   setAuthView: (view: "login" | "register" | "forgot-password") => void;
   clearError: () => void;
@@ -116,6 +118,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     } catch {
       set({ isAuthenticated: false, user: null, accessToken: null });
+    }
+  },
+
+  setUser: (user) => set({ user }),
+
+  refreshUser: async () => {
+    try {
+      const user = await getMe();
+      set({ user });
+    } catch {
+      // Ignore: keep the current user state on transient refresh errors.
     }
   },
 

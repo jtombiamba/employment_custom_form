@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Choice, Form, FormVersion, Question
+from apps.forms.models import Choice, Form, FormVersion, Question
 
 
 class ChoiceSerializer(serializers.ModelSerializer):
@@ -118,12 +118,13 @@ class FormSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at")
 
     def get_versions_count(self, obj):
-        return obj.versions.count()
+        count = getattr(obj, "versions_count", None)
+        return count if count is not None else obj.versions.count()
 
     def get_latest_version(self, obj):
-        latest = obj.versions.first()
-        if latest:
-            return FormVersionSerializer(latest).data
+        versions = list(obj.versions.all())
+        if versions:
+            return FormVersionSerializer(versions[0]).data
         return None
 
 

@@ -11,9 +11,10 @@ from rest_framework.response import Response as DRFResponse
 from rest_framework.views import APIView
 
 from apps.forms.models import Form, FormVersion
-
-from .models import Answer, FormSend, IntervieweeToken, Response
-from .serializers import (
+from apps.jobs.service import enqueue
+from apps.jobs.tasks import run_due_jobs
+from apps.responses.models import Answer, FormSend, IntervieweeToken, Response
+from apps.responses.serializers import (
     ResponseDetailSerializer,
     ResponseSerializer,
     ResponseSubmitSerializer,
@@ -28,7 +29,9 @@ class SendFormView(APIView):
 
     def post(self, request, form_id, version_id):
         version = generics.get_object_or_404(
-            FormVersion, id=version_id, form_id=form_id
+            FormVersion.objects.select_related("form"),
+            id=version_id,
+            form_id=form_id,
         )
         if version.status != "validated":
             raise PermissionDenied("Only validated versions can be sent.")
@@ -46,7 +49,6 @@ class SendFormView(APIView):
                 expires_at=timezone.now() + timedelta(weeks=1),
             )
 
-            tokens = []
             for email in emails:
                 raw_token = secrets.token_urlsafe(32)
                 token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
@@ -55,27 +57,20 @@ class SendFormView(APIView):
                     email=email,
                     token_hash=token_hash,
                 )
-                tokens.append((token, raw_token))
-
-            # Enqueue email tasks
-            from .tasks import send_invitation_emails
-
-            send_invitation_emails.delay(
-                [
-                    {
-                        "email": t.email,
-                        "token": raw,
-                        "form_title": version.form.title,
-                        "form_description": version.form.description,
-                        "expires_at": form_send.expires_at.isoformat(),
-                    }
-                    for t, raw in tokens
-                ]
-            )
+                # One durable, idempotent job per recipient, committed atomically
+                # with the token so no invitation is queued for a rolled-back
+                # transaction and each recipient can be retried independently.
+                enqueue(
+                    "responses.send_invitation_email",
+                    {"token_id": str(token.id), "raw_token": raw_token},
+                    dedupe_key=f"invite:{token.id}",
+                )
 
             # Update version status
             version.status = "published"
             version.save()
+
+        transaction.on_commit(lambda: run_due_jobs.delay())
 
         return DRFResponse(
             {"message": f"Form sent to {len(emails)} interviewee(s)"},
@@ -149,7 +144,7 @@ class PublicSubmitView(APIView):
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         try:
             interview_token = IntervieweeToken.objects.select_related(
-                "form_send__form_version"
+                "form_send__form_version__form"
             ).get(token_hash=token_hash)
         except IntervieweeToken.DoesNotExist:
             raise NotFound("Invalid invitation link.")
@@ -196,17 +191,20 @@ class PublicSubmitView(APIView):
             interview_token.completed_at = timezone.now()
             interview_token.save()
 
-        # Enqueue notification email to manager
-        from .tasks import send_manager_notification
+            # Durable manager notification, committed atomically with the
+            # response and deduped by response id.
+            enqueue(
+                "responses.send_manager_notification",
+                {
+                    "manager_email": version.form.owner.email,
+                    "form_title": version.form.title,
+                    "interviewee_email": interview_token.email,
+                    "submitted_at": response.submitted_at.isoformat(),
+                },
+                dedupe_key=f"notify:{response.id}",
+            )
 
-        send_manager_notification.delay(
-            {
-                "manager_email": version.form.owner.email,
-                "form_title": version.form.title,
-                "interviewee_email": interview_token.email,
-                "submitted_at": response.submitted_at.isoformat(),
-            }
-        )
+        transaction.on_commit(lambda: run_due_jobs.delay())
 
         return DRFResponse(
             {"message": "Response submitted successfully"},
@@ -231,7 +229,11 @@ class PublicMyResponseView(APIView):
         if interview_token.status != "completed":
             raise PermissionDenied("No submitted response found.")
 
-        response = interview_token.responses.first()
+        response = (
+            interview_token.responses.select_related("interview_token")
+            .prefetch_related("answers__question")
+            .first()
+        )
         if not response:
             raise NotFound("No response data found.")
 

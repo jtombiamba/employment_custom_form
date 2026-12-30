@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LoginForm } from "./LoginForm";
 import { RegisterForm } from "./RegisterForm";
+import { getAppName } from "../../utils/runtimeConfig";
 
 export function AuthPage() {
   const [view, setView] = useState<"login" | "register">("login");
@@ -10,7 +11,7 @@ export function AuthPage() {
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
-            Custom Form Builder
+            {getAppName()}
           </h1>
           <p className="mt-2 text-sm text-gray-600">
             {view === "login" ? "Sign in to your account" : "Create a new account"}

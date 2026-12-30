@@ -20,6 +20,7 @@ x-common-env: &common-env
   DB_PORT: "5432"
   REDIS_URL: redis://redis:6379/0
   RUSTFS_ENDPOINT: http://rustfs:9000
+  RUSTFS_PUBLIC_ENDPOINT: ${RUSTFS_PUBLIC_ENDPOINT:-}
   RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
   RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
   RUSTFS_BUCKET: ${RUSTFS_BUCKET:-form-pdfs}
@@ -32,6 +33,7 @@ x-common-env: &common-env
   DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@customform.com}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
   FRONTEND_URL: ${FRONTEND_URL}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
   db:
@@ -75,7 +77,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes
     volumes:
       - redis_data:/data
     healthcheck:
@@ -110,7 +112,13 @@ services:
   celery_worker:
     image: ${IMAGE_PREFIX:-ghcr.io/owner/repo}-backend:main
     command: celery -A config worker -l info --concurrency=4
-    environment: *common-env
+    environment:
+      <<: *common-env
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
+    expose:
+      - "9099"
+    tmpfs:
+      - /tmp/prometheus-multiproc
     depends_on:
       - db
       - redis
@@ -141,7 +149,10 @@ services:
   frontend:
     image: ${IMAGE_PREFIX:-ghcr.io/owner/repo}-frontend:main
     environment:
-      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api}
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+      VITE_NARRATION_TIMEOUT_MS: ${VITE_NARRATION_TIMEOUT_MS:-30000}
+      VITE_FEATURES: ${VITE_FEATURES:-all}
+      APP_VERSION: ${APP_VERSION:-}
     depends_on:
       - backend
     expose:

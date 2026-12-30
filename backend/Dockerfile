@@ -55,6 +55,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     shared-mime-info \
     fonts-liberation \
     gettext \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy installed packages from builder

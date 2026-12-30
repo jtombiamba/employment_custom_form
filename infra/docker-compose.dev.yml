@@ -19,13 +19,20 @@ services:
 
   rustfs:
     image: rustfs/rustfs:latest
+    restart: unless-stopped
+    command: /data
     environment:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-minioadmin}
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-minioadmin}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
     volumes:
       - rustfs_data:/data
     ports:
       - "9000:9000"
+      - "9001:9001"
 
   redis:
     image: redis:7-alpine
@@ -48,6 +55,9 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     env_file: .env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +72,7 @@ services:
     # The entrypoint (backend/entrypoint.sh) already waits for PostgreSQL,
     # compiles messages, and collects static files. This command only needs
     # to run migrations and start the dev server.
+    # python manage.py seed_curriculum &&
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
@@ -72,6 +83,14 @@ services:
       dockerfile: Dockerfile
     command: celery -A config worker -l debug
     env_file: .env
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
+    expose:
+      - "9099"
+    tmpfs:
+      - /tmp/prometheus-multiproc
     depends_on:
       - db
       - redis
@@ -96,6 +115,10 @@ services:
       dockerfile: Dockerfile
     depends_on:
       - backend
+      - rustfs
+    environment:
+      VITE_API_BASE_URL: /api
+      VITE_FEATURES: ${VITE_FEATURES:-all}
     ports:
       - "3000:80"
 

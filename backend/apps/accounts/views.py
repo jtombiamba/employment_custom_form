@@ -2,6 +2,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -10,8 +11,18 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .authentication import CookieJWTAuthentication
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from apps.accounts.authentication import CookieJWTAuthentication
+from apps.accounts.models import Child
+from apps.accounts.serializers import (
+    ChildSerializer,
+    ContactSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
+from apps.accounts.services.credits import topup
+from apps.jobs.service import enqueue
+from apps.jobs.tasks import run_due_jobs
 
 User = get_user_model()
 
@@ -114,3 +125,74 @@ class MeView(APIView):
     def get(self, request):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+
+class ContactView(APIView):
+    """Accept a "Contact Us" submission and deliver it via email.
+
+    Delivery is queued on the durable job outbox so a transient mail-server
+    failure never loses the message or blocks the HTTP response.
+    """
+
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        serializer = ContactSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            enqueue(
+                "accounts.send_contact_message",
+                {
+                    "name": data["name"],
+                    "email": data["email"],
+                    "subject": data["subject"],
+                    "message": data["message"],
+                },
+            )
+        transaction.on_commit(lambda: run_due_jobs.delay())
+
+        return Response(
+            {"message": "Message envoyé avec succès"},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TopupView(APIView):
+    """Reset the caller's credit balance (beta: no payment, 24h cooldown)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        topup(request.user)
+        return Response(UserSerializer(request.user).data)
+
+
+class ChildListCreateView(generics.ListCreateAPIView):
+    """List and create the authenticated parent's children."""
+
+    serializer_class = ChildSerializer
+    permission_classes = (IsAuthenticated,)
+
+    def get_queryset(self):
+        return Child.objects.filter(parent=self.request.user, is_active=True)
+
+    def perform_create(self, serializer):
+        serializer.save(parent=self.request.user)
+
+
+class ChildDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Rename or soft-delete a child (deletion keeps historical reports)."""
+
+    serializer_class = ChildSerializer
+    permission_classes = (IsAuthenticated,)
+    lookup_field = "id"
+    lookup_url_kwarg = "id"
+
+    def get_queryset(self):
+        return Child.objects.filter(parent=self.request.user, is_active=True)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=["is_active"])

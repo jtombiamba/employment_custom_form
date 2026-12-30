@@ -101,6 +101,8 @@ ipython_config.py
 uv.lock
 .qwen
 plans
+.env
+skills/
 
 # poetry
 #   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.

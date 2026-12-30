@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import pdf_views, views
+from apps.responses import pdf_views, views
 
 urlpatterns = [
     # Public (token-based, no auth)
